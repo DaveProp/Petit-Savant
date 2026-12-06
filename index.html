@@ -96,6 +96,23 @@ input{font:inherit;-webkit-user-select:text;user-select:text}
 .pal{width:52px;height:52px;border-radius:50%;border:4px solid #fff;box-shadow:0 3px 0 rgba(0,0,0,.25);cursor:pointer}
 .pal.sel{outline:5px solid #7c4dff;transform:scale(1.12)}
 .hero .bubble{flex:1}
+#toast{position:fixed;top:72px;left:50%;transform:translateX(-50%) scale(.85);background:#fff;border:4px solid #ffd43b;border-radius:22px;padding:12px 18px;font-weight:800;font-size:1.1rem;z-index:30;box-shadow:0 6px 0 rgba(0,0,0,.15);opacity:0;pointer-events:none;transition:opacity .3s,transform .3s;text-align:center;max-width:90vw;color:#3a2a55}
+#toast.show{opacity:1;transform:translateX(-50%) scale(1)}
+.tcv{width:100%;max-width:320px;aspect-ratio:1;touch-action:none;border-radius:18px;background:#fff;border:3px dashed #d9ccff;cursor:crosshair}
+.stkb{position:relative;flex-direction:column;gap:0}
+.stkb .stn{font-size:.62rem;line-height:1.1;font-weight:700;opacity:.9}
+.stkb.lock{box-shadow:0 4px 0 rgba(0,0,0,.1)}
+.bdg{padding:6px 14px 20px;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.bd{display:flex;align-items:center;gap:12px;background:#fff;border-radius:16px;padding:10px 12px;box-shadow:0 3px 0 rgba(0,0,0,.08)}
+.bd.lock{filter:grayscale(1);opacity:.55}
+.be{font-size:2rem}
+.pgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:10px 14px}
+.pc{background:#fff;border-radius:18px;padding:12px;text-align:center;box-shadow:0 3px 0 rgba(0,0,0,.08);font-weight:700}
+.pc b{display:block;font-size:1.7rem}
+.bars{display:flex;justify-content:space-around;align-items:flex-end;height:90px}
+.bar{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:.8rem;font-weight:700}
+.bar i{display:block;width:26px;background:#7c4dff;border-radius:8px 8px 0 0}
+.chip{display:inline-block;background:#fff3d6;border-radius:12px;padding:4px 10px;margin:3px 2px;font-weight:700}
 </style>
 </head>
 <body>
@@ -160,8 +177,8 @@ installIos:'On iPhone / iPad: open this page in Safari, tap the Share button, th
 isFor:(l,w)=>l+' is for '+w}
 };
 const T=k=>UI[lang][k];
-Object.assign(UI.fr,{lesson:'Leçon du Maître',readMenu:'Lecture avec le Maître',rSyl:'Les syllabes',rWord:'Les mots',rGroup:'Groupes de mots',rSent:'Les phrases',coloring:'Coloriage'});
-Object.assign(UI.en,{lesson:'Teacher’s lesson',readMenu:'Reading with the Teacher',rSyl:'Syllables',rWord:'Words',rGroup:'Word groups',rSent:'Sentences',coloring:'Coloring'});
+Object.assign(UI.fr,{bravo:['Bravo !','Super !','Génial !','Bien joué !','Excellent !','Magnifique !','Formidable !','Tu es fort !'],lesson:'Leçon du Maître',readMenu:'Lecture avec le Maître',rSyl:'Les syllabes',rWord:'Les mots',rGroup:'Groupes de mots',rSent:'Les phrases',coloring:'Coloriage'});
+Object.assign(UI.en,{bravo:['Great!','Awesome!','Well done!','Super!','Excellent!','Fantastic!','Wonderful!','You are smart!'],lesson:'Teacher’s lesson',readMenu:'Reading with the Teacher',rSyl:'Syllables',rWord:'Words',rGroup:'Word groups',rSent:'Sentences',coloring:'Coloring'});
 
 
 /* ============ Contenus ============ */
@@ -367,7 +384,19 @@ function say(t,cb){
   utter(t,()=>{const o2=$('#mowl');if(o2)o2.classList.remove('talk');if(cb)cb();});
 }
 function gt(fn,ms){const f=flow;setTimeout(()=>{if(f===flow)fn()},ms)}
-const praise=()=>{const a=L(['Bravo','Super','Génial','Excellent','Bien lu'],['Great job','Awesome','Well done','Excellent','Super']);return a[rnd(a.length)]+' '+kid+' !'};
+const lastV={};
+function V(key,fr,en){const a=lang==='fr'?fr:en;let i=rnd(a.length);if(a.length>1&&i===lastV[key])i=(i+1)%a.length;lastV[key]=i;return a[i].replace(/\{n\}/g,kid)}
+const cap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const praise=()=>V('praise',['Bravo {n} !','Super, {n} !','Génial, {n} !','Excellent, {n} !','Bien joué, {n} !','Magnifique, {n} !','Tu es très fort, {n} !','C’est parfait, {n} !','Formidable, {n} !'],['Great job, {n}!','Awesome, {n}!','Well done, {n}!','Excellent, {n}!','You are so smart, {n}!','Perfect, {n}!','Fantastic, {n}!','Wonderful, {n}!']);
+function fresh(key,pool,n){
+  const k='seen:'+kid+':'+lang+':'+key;let seen=[];
+  try{seen=JSON.parse(store.get(k,'[]'));if(!Array.isArray(seen))seen=[]}catch(e){seen=[]}
+  const all=pool.map((_,i)=>i);
+  let pick=shuffle(all.filter(i=>!seen.includes(i))).slice(0,n);
+  if(pick.length<n){seen=[];pick=pick.concat(shuffle(all.filter(i=>!pick.includes(i))).slice(0,n-pick.length));}
+  seen=seen.concat(pick);store.set(k,JSON.stringify(seen));
+  return pick.map(i=>pool[i]);
+}
 
 /* --- profils --- */
 function getProfiles(){try{const p=JSON.parse(store.get('profiles','[]'));return Array.isArray(p)?p.filter(x=>typeof x==='string'&&NAMERE.test(x)):[]}catch(e){return[]}}
@@ -426,10 +455,12 @@ en:{
        ['Every morning, I go to school with my little brother.','The big elephant drinks water in the river.','My grandmother tells a beautiful story at night.','When it rains, the garden flowers wake up.','At recess, we play ball in the yard.','The lion and the mouse became good friends.']]}
 };
 function pickItems(type,n){
-  const pool=RD[lang][type];
-  let items=(pool[level-1]||[]).slice();
-  for(let l=level-2;l>=0&&items.length<n;l--)items=items.concat(pool[l]);
-  return shuffle(items).slice(0,n).map(x=>type==='syl'?{type,syl:x,text:x.join('')}:{type,text:x});
+  const pool=RD[lang][type][level-1];
+  const w=weakList(type);
+  let out=shuffle(w).slice(0,w.length?Math.max(1,Math.floor(n/3)):0).map(fromEntry);
+  const have=new Set(out.map(o=>o.text));
+  fresh('rd:'+type+level,pool,n).forEach(x=>{const o=mkItem(type,x);if(out.length<n&&!have.has(o.text)){out.push(o);have.add(o.text)}});
+  return shuffle(out);
 }
 function masterLesson(){readSession(()=>[...pickItems('syl',2),...pickItems('word',2),...pickItems('group',1),...pickItems('sent',1)],T('lesson'),true);}
 function readMenu(){
@@ -437,12 +468,13 @@ function readMenu(){
     {e:'🧩',k:'rSyl',fn:()=>readSession(()=>pickItems('syl',6),T('rSyl'))},
     {e:'🔤',k:'rWord',fn:()=>readSession(()=>pickItems('word',6),T('rWord'))},
     {e:'💬',k:'rGroup',fn:()=>readSession(()=>pickItems('group',6),T('rGroup'))},
-    {e:'📜',k:'rSent',fn:()=>readSession(()=>pickItems('sent',5),T('rSent'))}]);
+    {e:'📜',k:'rSent',fn:()=>readSession(()=>pickItems('sent',5),T('rSent'))},
+    {e:'🔁',k:'rReview',fn:reviewMenu}]);
 }
 
 /* ============ Séance de lecture avec le Maître ============ */
 function readSession(gen,title,lesson){
-  const items=gen(),n=items.length;let i=0,good=0;
+  const items=gen(),n=items.length;if(!n){goHome();return;}let i=0,good=0;
   const hl=(s,on)=>{const e=document.querySelector(s);if(e)e.classList.toggle('hl',on)};
   function render(){
     const it=items[i];let body;
@@ -469,19 +501,20 @@ function readSession(gen,title,lesson){
     }
   }
   let lock=false,scored=false;
-  function ok(){if(scored||lock)return;scored=true;good++;addStar();sfxOk();say(praise(),()=>gt(next,300));}
+  let koRec=false;
+  function ok(mode){if(scored||lock)return;scored=true;good++;recItem(items[i],mode==='self'?'self':'ok');bump('read_ok');if(items[i].rev)bump('rev_ok');addStar();sfxOk();say(praise(),()=>gt(next,300));}
   function next(){if(lock)return;lock=true;i++;if(i>=n)end();else play();}
   function tapStep(it){
     let need=0;
     const tiles=[...document.querySelectorAll('.sy')];
     tiles[0].classList.add('nx');
-    say(L(`À toi, ${kid} ! Touche les syllabes dans l’ordre.`,`Your turn, ${kid}! Tap the syllables in order.`));
+    say(V('tap',['À toi, {n} ! Touche les syllabes dans l’ordre.','Touche chaque syllabe, dans l’ordre, {n}.','Allez {n}, touche les syllabes l’une après l’autre.'],['Your turn, {n}! Tap the syllables in order.','Tap each syllable, in order, {n}.','Go {n}, tap the syllables one after another.']));
     tiles.forEach((b,k)=>b.onclick=()=>{
       if(k<need){speak(it.syl[k]);return;}
       if(k===need){
         b.classList.add('done');b.classList.remove('nx');speak(it.syl[k]);need++;
         if(need<tiles.length)tiles[need].classList.add('nx');
-        else gt(()=>say(L('Très bien ! Maintenant, lis le mot en entier.','Very good! Now read the whole word.'),()=>readTurn(it,0)),800);
+        else gt(()=>say(V('whole',['Très bien ! Maintenant, lis le mot en entier.','Bravo ! Maintenant, lis tout le mot.','Super ! Et maintenant, le mot en entier.'],['Very good! Now read the whole word.','Great! Now read the entire word.','Nice! And now, the whole word.']),()=>readTurn(it,0)),800);
       }else{say(L(`Commence par « ${it.syl[need]} ».`,`Start with “${it.syl[need]}”.`));tiles[need].classList.add('nx');}
     });
   }
@@ -489,7 +522,7 @@ function readSession(gen,title,lesson){
     const act=$('#act');if(!act)return;
     if(!canMic()){
       act.innerHTML=`<button class="btn g" id="did">✅ ${L('J’ai lu','I read it')}</button><button class="btn" id="hear">🔊 ${L('Écouter','Listen')}</button>`;
-      $('#did').onclick=()=>{if(scored||lock)return;stopSpeech();ok()};
+      $('#did').onclick=()=>{if(scored||lock)return;stopSpeech();ok('self')};
       $('#hear').onclick=()=>{stopSpeech();masterRead(it,null)};
       return;
     }
@@ -502,12 +535,13 @@ function readSession(gen,title,lesson){
         if(!alts){say(L('Je ne peux pas t’entendre. Touche « J’ai lu » quand tu as fini.','I cannot hear you. Tap “I read it” when you are done.'),()=>readTurn(it,tries));return;}
         if(!alts.length){
           if(tries>=2){say(L('On passe à la suite.','Let’s move on.'),()=>gt(next,200));return;}
-          say(L('Je n’ai rien entendu. Lis plus fort !','I heard nothing. Read louder!'),()=>readTurn(it,tries+1));return;
+          say(V('nohear',['Je n’ai rien entendu. Lis plus fort !','Je ne t’entends pas. Parle un peu plus fort.','Hum, je n’ai pas entendu. Essaie encore, plus fort !'],['I heard nothing. Read louder!','I cannot hear you. Speak a little louder.','Hmm, I did not hear. Try again, louder!']),()=>readTurn(it,tries+1));return;
         }
         const good1=(it.type==='syl'||it.type==='word')?matchWord(alts,it.text):matchSentence(alts,it.text)>=.6;
         if(good1){ok();return;}
-        if(tries>=1){say(L('Ce n’est pas grave, on continue ensemble. Écoute.','No worries, we continue together. Listen.'),()=>masterRead(it,()=>gt(next,300)));return;}
-        say(L('Presque ! Écoute encore.','Almost! Listen again.'),()=>masterRead(it,()=>say(L('Essaie encore !','Try again!'),()=>readTurn(it,tries+1))));
+        if(!koRec){koRec=true;recItem(it,'ko');bump('read_ko');}
+        if(tries>=1){say(V('giveup',['Ce n’est pas grave, on continue ensemble. Écoute.','Ça arrive ! Je te le relis et on avance.','Pas de souci, {n}. Écoute-moi et on continue.'],['No worries, we continue together. Listen.','It happens! I will read it again and we move on.','No problem, {n}. Listen and we continue.']),()=>masterRead(it,()=>gt(next,300)));return;}
+        say(V('almost',['Presque ! Écoute encore.','Pas tout à fait. Écoute bien.','Tu y es presque ! Écoute-moi.'],['Almost! Listen again.','Not quite. Listen carefully.','You are almost there! Listen to me.']),()=>masterRead(it,()=>say(V('retry2',['Essaie encore !','À toi, vas-y !','Tu peux le faire, essaie !'],['Try again!','Your turn, go!','You can do it, try!']),()=>readTurn(it,tries+1))));
       });
     };
     $('#mic').onclick=go;
@@ -516,13 +550,18 @@ function readSession(gen,title,lesson){
     go();
   }
   function play(){
-    lock=false;scored=false;
+    lock=false;scored=false;koRec=false;
     render();const it=items[i];
-    const intro={syl:L(`Écoute, ${kid}. Je lis par syllabes.`,`Listen, ${kid}. I read by syllables.`),word:L('Écoute ce mot.','Listen to this word.'),group:L('Écoute ce groupe de mots.','Listen to this group of words.'),sent:L('Écoute cette phrase.','Listen to this sentence.')}[it.type];
+    const intro={
+      syl:V('i_syl',['Écoute, {n}. Je lis par syllabes.','Regarde bien les syllabes. Je les lis une par une.','Voici un mot découpé en syllabes. Écoute-moi.'],['Listen, {n}. I read by syllables.','Look at the syllables. I read them one by one.','Here is a word split into syllables. Listen.']),
+      word:V('i_word',['Écoute ce mot.','Voici un nouveau mot. Écoute.','Regarde ce mot, je le lis.'],['Listen to this word.','Here is a new word. Listen.','Look at this word, I read it.']),
+      group:V('i_group',['Écoute ce groupe de mots.','Voici quelques mots ensemble. Écoute.','Je lis ce petit groupe de mots.'],['Listen to this group of words.','Here are a few words together. Listen.','I read this little group of words.']),
+      sent:V('i_sent',['Écoute cette phrase.','Voici une phrase. Je la lis.','Regarde cette phrase, et écoute-moi.'],['Listen to this sentence.','Here is a sentence. I read it.','Look at this sentence, and listen to me.'])}[it.type];
+    const rv=it.rev?V('rev',['On revoit ce qui était difficile. ','Je te redonne un mot sur lequel on a bloqué. '],['Let’s review something tricky. ','Here is one we struggled with. ']):'';
     const pre=(lesson&&i===0)?L(`Bonjour ${kid}, je suis ton maître. Aujourd’hui, nous lisons ensemble. `,`Hello ${kid}, I am your teacher. Today we read together. `):'';
-    say(pre+intro,()=>masterRead(it,()=>{
+    say(pre+rv+intro,()=>masterRead(it,()=>{
       if(it.type==='syl')gt(()=>tapStep(it),300);
-      else say(L(`À toi de lire, ${kid} !`,`Your turn to read, ${kid}!`),()=>readTurn(it,0));
+      else say(V('yourturn',['À toi de lire, {n} !','Maintenant, c’est toi qui lis, {n} !','Lis à ton tour, {n} !','À toi, {n} ! Lis-moi ça.'],['Your turn to read, {n}!','Now you read, {n}!','Read it your way, {n}!','Your turn, {n}! Read it to me.']),()=>readTurn(it,0));
     }));
   }
   function end(){
@@ -620,10 +659,10 @@ function colorPic(pi,mode){
     if(qi>=P.r.length){finish();return;}
     const r=P.r[qi],c=cn(r.c);
     document.querySelector(`.rg[data-r="${qi}"]`).classList.add('t');
-    say(L(`Colorie ${r.n[0]} en ${c.fr.toLowerCase()}.`,`Color ${r.n[1]} ${c.en.toLowerCase()}.`));
+    {const cf=c.fr.toLowerCase(),ce=c.en.toLowerCase();say(V('inst',[`Colorie ${r.n[0]} en ${cf}.`,`Maintenant, colorie ${r.n[0]} en ${cf}.`,`Peux-tu colorier ${r.n[0]} en ${cf} ?`,`Allez, ${r.n[0]} en ${cf} !`,`${cap(r.n[0])} : en ${cf}.`],[`Color ${r.n[1]} ${ce}.`,`Now, color ${r.n[1]} ${ce}.`,`Can you color ${r.n[1]} ${ce}?`,`Go on, ${r.n[1]} ${ce}!`,`${cap(r.n[1])}: ${ce}.`]));}
   }
   function finish(){
-    addStar();addStar();sfxOk();
+    addStar();addStar();bump('color');sfxOk();
     say(L(`Bravo ${kid} ! Ton dessin est magnifique !`,`Well done ${kid}! Your drawing is beautiful!`));
     $('#act').innerHTML=`<button class="btn g" id="again">🔁 ${L('Recommencer','Again')}</button><button class="btn o" id="oth">🖼️ ${L('Autres dessins','Other pictures')}</button>`;
     $('#again').onclick=()=>show(()=>colorPic(pi,mode),false);
@@ -640,16 +679,467 @@ function colorPic(pi,mode){
     if(idx>qi){say(L(`Ça, c’est ${P.r[idx].n[0]}. Cherche ${P.r[qi].n[0]}.`,`That is ${P.r[idx].n[1]}. Look for ${P.r[qi].n[1]}.`));return;}
     const want=cn(P.r[qi].c);
     if(c===want){g.setAttribute('fill',c.h);g.classList.remove('t');sfxOk();addStar();qi++;say(praise(),()=>gt(instruct,200));}
-    else say(L(`Pas tout à fait ! Je voulais ${want.fr.toLowerCase()}.`,`Not quite! I wanted ${want.en.toLowerCase()}.`));
+    else{const wf=want.fr.toLowerCase(),we=want.en.toLowerCase();say(V('wrongc',[`Pas tout à fait ! Je voulais ${wf}.`,`Oups, ce n’est pas la bonne. Prends ${wf}.`,`Regarde bien : c’est ${wf}.`],[`Not quite! I wanted ${we}.`,`Oops, wrong one. Take ${we}.`,`Look closely: it is ${we}.`]));}
   };
   $('#mg').onclick=()=>show(()=>colorPic(pi,'guided'),false);
   $('#mf').onclick=()=>show(()=>colorPic(pi,'free'),false);
   $('#mr').onclick=()=>show(()=>colorPic(pi,mode),false);
   const cm=$('#cm');
   if(cm)cm.onclick=()=>{cm.classList.add('on');listen(alts=>{cm.classList.remove('on');if(!alts||!alts.length)return;const k=matchOption(alts,COLORS.map(c=>c[lang]));if(k>=0){sel(k);say(COLORS[k][lang]+' !');}else say(L('Je n’ai pas compris la couleur.','I did not understand the color.'));});};
-  if(mode==='guided')say(L(`${kid}, je te dis quoi colorier. Écoute bien !`,`${kid}, I will tell you what to color. Listen!`),instruct);
+  if(mode==='guided')say(V('cintro',['{n}, je te dis quoi colorier. Écoute bien !','Prêt, {n} ? Je te donne les consignes.','On colorie ensemble, {n} ! Écoute-moi.'],['{n}, I will tell you what to color. Listen!','Ready, {n}? I give you the instructions.','We color together, {n}! Listen to me.']),instruct);
   else instruct();
 }
+/* ============ Contenu supplémentaire (moins de répétitions) ============ */
+const RDX={
+fr:{
+ syl:[[['ta','pis'],['ro','be'],['ta','ble'],['bon','bon'],['ca','deau'],['ju','pe'],['va','che'],['mou','ton'],['ca','nard'],['ra','dis']],
+      [['py','ja','ma'],['ca','ra','mel'],['ci','né','ma'],['ra','di','o'],['pi','ra','te'],['ma','ca','ron'],['pa','ta','te'],['mé','de','cin'],['ro','bi','net'],['ma','ga','sin']],
+      [['ré','fri','gé','ra','teur'],['té','lé','vi','sion'],['é','lec','tri','ci','té'],['ki','lo','mè','tre'],['hip','po','po','ta','me'],['cal','cu','la','tri','ce'],['pa','ra','chu','te'],['ri','no','cé','ros'],['ca','mé','lé','on'],['su','per','mar','ché']]],
+ word:[['sac','bus','roi','dos','nid','mer','rue','feu','tête','bras'],
+       ['table','robe','porte','fruit','poule','canard','balle','soleil','arbre','étoile'],
+       ['hôpital','restaurant','boulangerie','pharmacie','anniversaire','dictionnaire','papillon','crocodile','hélicoptère','calculatrice']],
+ group:[['le chien','la pluie','un oiseau','mon frère','ma sœur','le lait','une fleur','un gâteau','la mer','le vélo'],
+        ['une grande maison','le petit chat','mon beau ballon','la jolie fleur','un gros poisson','le vieux lion','ma belle robe','un bon repas','la rivière bleue','le soleil jaune'],
+        ['le marché du matin','une histoire très drôle','les enfants du village','mon meilleur ami Koffi','la grande forêt verte','un beau cadeau rouge','les mangues du jardin','la maîtresse de classe','le chant des oiseaux','un grand verre d’eau']],
+ sent:[['Le soleil brille.','Maman est ici.','Papa chante.','Je mange du riz.','Le bébé dort.','La poule pond.','Tu joues bien.','Nous lisons.','Le bus arrive.','J’ai un ballon.','Il pleut.','Le chat boit.'],
+       ['Le chien court dans le jardin.','Ma sœur dessine une maison.','Nous mangeons des mangues sucrées.','Le bébé sourit à sa maman.','Les enfants chantent en classe.','Le papa lit le journal.','Je bois de l’eau fraîche.','Le poisson nage dans la rivière.','Mon frère joue au football.','La maîtresse écrit au tableau.','Le chat saute sur la table.','Nous allons au marché ensemble.'],
+       ['Après la classe, nous rentrons à la maison en chantant.','Le dimanche, toute la famille mange ensemble sous le manguier.','Le petit garçon aide sa maman à porter le panier.','Dans la forêt, les animaux vivent en paix et se protègent.','Mon grand frère m’apprend à jouer au football le soir.','La pluie tombe doucement sur les toits du village.','Awa lit un livre intéressant avant de dormir.','Les poissons nagent vite dans l’eau claire de la rivière.','Pour réussir, il faut travailler avec courage chaque jour.','Le marché est plein de fruits, de légumes et de couleurs.','Notre maîtresse nous raconte une histoire à la fin de la journée.','Quand le soleil se couche, le ciel devient orange et rose.']]},
+en:{
+ syl:[[['pa','per'],['sis','ter'],['fa','ther'],['mo','ther'],['sum','mer'],['din','ner'],['rab','bit'],['can','dy'],['pup','py'],['bun','ny']],
+      [['po','ta','to'],['ho','li','day'],['to','ge','ther'],['to','mor','row'],['yes','ter','day'],['fa','vo','rite'],['sa','tur','day'],['mu','si','cian'],['de','li','cious'],['ad','ven','ture']],
+      [['wa','ter','mel','on'],['hip','po','pot','a','mus'],['veg','e','ta','ble'],['e','lec','tric','i','ty'],['im','ag','i','na','tion'],['in','ter','est','ing'],['math','e','mat','ics'],['su','per','mar','ket'],['re','frig','er','a','tor'],['in','for','ma','tion']]],
+ word:[['sit','run','bus','red','hat','pen','cup','egg','sky','tree'],
+       ['table','apple','tiger','water','school','chair','rabbit','window','banana','orange'],
+       ['umbrella','butterfly','hospital','restaurant','dinosaur','computer','telephone','crocodile','spaghetti','strawberry']],
+ group:[['the dog','the rain','a bird','my brother','my sister','the milk','a flower','a cake','the sea','the bike'],
+        ['a big house','the little cat','my nice ball','the pretty flower','a fat fish','the old lion','my new dress','a good meal','the blue river','the yellow sun'],
+        ['the morning market','a very funny story','the village children','my best friend Koffi','the big green forest','a nice red gift','the garden mangoes','the class teacher','the birds singing','a big glass of water']],
+ sent:[['The sun shines.','Mom is here.','Dad sings.','I eat rice.','The baby sleeps.','The hen lays.','You play well.','We read.','The bus comes.','I have a ball.','It rains.','The cat drinks.'],
+       ['The dog runs in the garden.','My sister draws a house.','We eat sweet mangoes.','The baby smiles at her mom.','The children sing in class.','Dad reads the newspaper.','I drink cold water.','The fish swims in the river.','My brother plays football.','The teacher writes on the board.','The cat jumps on the table.','We go to the market together.'],
+       ['After class, we walk home singing.','On Sunday, the whole family eats together under the mango tree.','The little boy helps his mom carry the basket.','In the forest, the animals live in peace and protect each other.','My big brother teaches me to play football in the evening.','The rain falls softly on the village roofs.','Awa reads an interesting book before sleeping.','The fish swim fast in the clear water of the river.','To succeed, you must work with courage every day.','The market is full of fruits, vegetables and colors.','Our teacher tells us a story at the end of the day.','When the sun sets, the sky turns orange and pink.']]}
+};
+['fr','en'].forEach(l=>['syl','word','group','sent'].forEach(t=>RDX[l][t].forEach((arr,lv)=>RD[l][t][lv].push(...arr))));
+
+ANIMALS.push(
+{e:'🐰',fr:'Lapin',en:'Rabbit',f:['J’ai de longues oreilles et j’adore les carottes.','I have long ears and I love carrots.']},
+{e:'🐑',fr:'Mouton',en:'Sheep',f:['J’ai une laine douce et je dis « bêê ».','I have soft wool and I say “baa”.']},
+{e:'🐷',fr:'Cochon',en:'Pig',f:['J’ai un nez rond et j’aime me rouler dans la boue.','I have a round nose and I like to roll in the mud.']},
+{e:'🐍',fr:'Serpent',en:'Snake',f:['Je n’ai pas de pattes et je rampe sur le sol.','I have no legs and I crawl on the ground.']},
+{e:'🦅',fr:'Aigle',en:'Eagle',f:['Je vole très haut et j’ai une vue perçante.','I fly very high and I have sharp eyes.']},
+{e:'🐧',fr:'Pingouin',en:'Penguin',f:['Je vis dans le froid, je nage bien mais je ne vole pas.','I live in the cold, I swim well but I cannot fly.']},
+{e:'🐻',fr:'Ours',en:'Bear',f:['Je suis grand et fort, et j’adore le miel.','I am big and strong, and I love honey.']},
+{e:'🐯',fr:'Tigre',en:'Tiger',f:['J’ai des rayures noires et orange et je suis un grand félin.','I have black and orange stripes and I am a big cat.']},
+{e:'🐝',fr:'Abeille',en:'Bee',f:['Je vole de fleur en fleur et je fabrique du miel.','I fly from flower to flower and I make honey.']},
+{e:'🦀',fr:'Crabe',en:'Crab',f:['Je marche de côté et j’ai deux grosses pinces.','I walk sideways and I have two big claws.']});
+
+CULTURE.push(
+{lv:1,q:['Combien d’yeux avons-nous ?','How many eyes do we have?'],o:[['2','2'],['1','1'],['3','3']],a:0},
+{lv:1,q:['De quelle couleur est l’herbe ?','What color is grass?'],o:[['Verte','Green'],['Rouge','Red'],['Bleue','Blue']],a:0},
+{lv:1,q:['Que boit un bébé ?','What does a baby drink?'],o:[['Du lait','Milk'],['Du café','Coffee'],['Du jus piquant','Hot sauce']],a:0},
+{lv:1,q:['Quel animal fait « miaou » ?','Which animal says “meow”?'],o:[['Le chat','The cat'],['Le chien','The dog'],['La vache','The cow']],a:0},
+{lv:2,q:['Quel jour vient après samedi ?','Which day comes after Saturday?'],o:[['Dimanche','Sunday'],['Vendredi','Friday'],['Lundi','Monday']],a:0},
+{lv:2,q:['Quel est le plus grand animal terrestre ?','What is the biggest land animal?'],o:[['L’éléphant','The elephant'],['Le lion','The lion'],['Le cheval','The horse']],a:0},
+{lv:2,q:['Combien de couleurs a l’arc-en-ciel ?','How many colors does a rainbow have?'],o:[['7','7'],['3','3'],['10','10']],a:0},
+{lv:2,q:['Avec quoi écrit-on au tableau ?','What do we write on the board with?'],o:[['Une craie','Chalk'],['Une cuillère','A spoon'],['Un ballon','A ball']],a:0},
+{lv:3,q:['Combien font 6 fois 7 ?','What is 6 times 7?'],o:[['42','42'],['36','36'],['48','48']],a:0},
+{lv:3,q:['Quel est le plus grand continent ?','What is the biggest continent?'],o:[['L’Asie','Asia'],['L’Afrique','Africa'],['L’Europe','Europe']],a:0},
+{lv:3,q:['Quelle planète est appelée la planète rouge ?','Which planet is called the red planet?'],o:[['Mars','Mars'],['Jupiter','Jupiter'],['Vénus','Venus']],a:0},
+{lv:3,q:['Quel organe pompe le sang dans notre corps ?','Which organ pumps blood in our body?'],o:[['Le cœur','The heart'],['Le ventre','The stomach'],['Le pied','The foot']],a:0},
+{lv:3,q:['Quel grand fleuve traverse la Côte d’Ivoire ?','Which big river flows through Côte d’Ivoire?'],o:[['Le Bandama','The Bandama'],['Le Nil','The Nile'],['La Seine','The Seine']],a:0});
+
+RIDDLES.push(
+{e:'🌙',a:['la lune','the moon'],q:['La nuit, je brille dans le ciel et je change de forme. Qui suis-je ?','At night I shine in the sky and I change shape. What am I?']},
+{e:'🐄',a:['la vache','the cow'],q:['Je mange de l’herbe et je donne du lait. Qui suis-je ?','I eat grass and I give milk. What am I?']},
+{e:'🚲',a:['le vélo','the bike'],q:['J’ai deux roues et on me fait avancer avec les pieds. Qui suis-je ?','I have two wheels and you move me with your feet. What am I?']},
+{e:'⏰',a:['le réveil','the alarm clock'],q:['Je sonne le matin pour te réveiller. Qui suis-je ?','I ring in the morning to wake you up. What am I?']},
+{e:'🐝',a:['l’abeille','the bee'],q:['Je vole de fleur en fleur et je fabrique du miel. Qui suis-je ?','I fly from flower to flower and I make honey. What am I?']},
+{e:'☂️',a:['le parapluie','the umbrella'],q:['Je t’abrite quand il pleut et je m’ouvre au-dessus de toi. Qui suis-je ?','I keep you dry when it rains and I open above you. What am I?']},
+{e:'🥚',a:['l’œuf','the egg'],q:['Je suis blanc et fragile, et un poussin peut sortir de moi. Qui suis-je ?','I am white and fragile, and a chick can come out of me. What am I?']},
+{e:'🌈',a:['l’arc-en-ciel','the rainbow'],q:['Je suis plein de couleurs et j’apparais après la pluie. Qui suis-je ?','I am full of colors and I appear after the rain. What am I?']},
+{e:'🔑',a:['la clé','the key'],q:['Je sers à ouvrir la porte de la maison. Qui suis-je ?','I am used to open the door of the house. What am I?']},
+{e:'🐟',a:['le poisson','the fish'],q:['Je vis dans l’eau et mon corps est couvert d’écailles. Qui suis-je ?','I live in the water and my body is covered with scales. What am I?']});
+
+TALES.push(
+{e:'🐦',t:['Le petit oiseau tombé du nid','The Little Bird that Fell'],
+ p:[['Un matin, Kofi entendit un petit cri sous le grand arbre. C’était un oisillon tombé de son nid.','One morning, Kofi heard a tiny cry under the big tree. It was a baby bird that had fallen from its nest.'],
+ ['« Ne pleure pas, petit oiseau, je vais t’aider », dit Kofi.','“Don’t cry, little bird, I will help you,” said Kofi.'],
+ ['Doucement, il prit l’oisillon dans ses mains et grimpa sur une branche basse.','Gently, he took the baby bird in his hands and climbed onto a low branch.'],
+ ['Il remit l’oisillon dans son nid. La maman oiseau chanta de joie pour remercier Kofi.','He put the baby bird back in its nest. The mother bird sang with joy to thank Kofi.']],
+ m:['Aider les plus petits est un beau geste.','Helping the little ones is a beautiful thing.'],
+ q:{q:['Qui est tombé du nid ?','Who fell from the nest?'],o:[['L’oisillon','The baby bird'],['Le chat','The cat'],['Le singe','The monkey']],a:0}},
+{e:'🐒',t:['Le singe et les bananes','The Monkey and the Bananas'],
+ p:[['Un singe trouva un grand régime de bananes. « Elles sont toutes à moi ! » dit-il.','A monkey found a big bunch of bananas. “They are all mine!” he said.'],
+ ['Il en mangea tellement qu’il eut très mal au ventre.','He ate so many that he got a terrible stomachache.'],
+ ['Son ami le perroquet lui dit : « Si tu avais partagé, tu aurais eu moins mal et plus d’amis. »','His friend the parrot said: “If you had shared, you would feel better and have more friends.”'],
+ ['Le lendemain, le singe partagea ses fruits avec tous les animaux. Quelle fête !','The next day, the monkey shared his fruit with all the animals. What a party!']],
+ m:['Mieux vaut partager que tout garder.','It is better to share than to keep everything.'],
+ q:{q:['Qu’a mangé le singe ?','What did the monkey eat?'],o:[['Des bananes','Bananas'],['Des mangues','Mangoes'],['Du riz','Rice']],a:0}},
+{e:'🌱',t:['La graine de Mariam','Mariam’s Seed'],
+ p:[['Mariam planta une petite graine dans la terre et l’arrosa chaque jour.','Mariam planted a little seed in the soil and watered it every day.'],
+ ['Pendant plusieurs jours, rien ne se passa. « Elle ne va jamais pousser ! » dit son petit frère.','For several days, nothing happened. “It will never grow!” said her little brother.'],
+ ['Mais Mariam était patiente. Elle continua d’arroser et de parler à sa graine.','But Mariam was patient. She kept watering and talking to her seed.'],
+ ['Un matin, une petite feuille verte sortit de la terre. Mariam sauta de joie !','One morning, a tiny green leaf came out of the soil. Mariam jumped for joy!'],
+ ['Quelques mois plus tard, la graine était devenue une belle fleur rouge.','A few months later, the seed had become a beautiful red flower.']],
+ m:['Avec de la patience, tout finit par pousser.','With patience, everything grows in the end.'],
+ q:{q:['Que Mariam a-t-elle planté ?','What did Mariam plant?'],o:[['Une graine','A seed'],['Un os','A bone'],['Une pierre','A stone']],a:0}},
+{e:'🪟',t:['Yao dit la vérité','Yao Tells the Truth'],
+ p:[['Yao jouait au ballon quand il cassa la vitre de la voisine. Il eut très peur.','Yao was playing ball when he broke the neighbor’s window. He was very scared.'],
+ ['Il voulut se cacher, mais son cœur lui disait : « Dis la vérité. »','He wanted to hide, but his heart said: “Tell the truth.”'],
+ ['Yao frappa à la porte : « Madame, c’est moi qui ai cassé votre vitre. Je suis désolé. »','Yao knocked on the door: “Madam, I broke your window. I am sorry.”'],
+ ['La voisine sourit : « Merci d’avoir été honnête. Tu m’aideras à la réparer. »','The neighbor smiled: “Thank you for being honest. You will help me fix it.”']],
+ m:['Dire la vérité demande du courage.','Telling the truth takes courage.'],
+ q:{q:['Qu’a cassé Yao ?','What did Yao break?'],o:[['Une vitre','A window'],['Un vase','A vase'],['Une assiette','A plate']],a:0}});
+
+PICS.push(
+{e:'🐱',n:['Le chat','The cat'],r:[
+ {n:['les oreilles','the ears'],c:'Brown',s:'<polygon points="50,62 58,20 86,48"/><polygon points="150,62 142,20 114,48"/>'},
+ {n:['la tête','the head'],c:'Orange',s:'<circle cx="100" cy="98" r="52"/>'},
+ {n:['les yeux','the eyes'],c:'Green',s:'<circle cx="80" cy="90" r="8"/><circle cx="120" cy="90" r="8"/>'},
+ {n:['le nez','the nose'],c:'Pink',s:'<polygon points="92,108 108,108 100,120"/>'},
+ {n:['le collier','the collar'],c:'Red',s:'<rect x="62" y="142" width="76" height="12" rx="6"/>'}]},
+{e:'🐢',n:['La tortue','The turtle'],r:[
+ {n:['les pattes','the legs'],c:'Green',s:'<ellipse cx="55" cy="140" rx="14" ry="18"/><ellipse cx="145" cy="140" rx="14" ry="18"/>'},
+ {n:['la tête','the head'],c:'Yellow',s:'<circle cx="170" cy="108" r="18"/>'},
+ {n:['la carapace','the shell'],c:'Brown',s:'<path d="M30 140 Q36 55 100 55 Q164 55 170 140 Z"/>'},
+ {n:['l’œil','the eye'],c:'Black',s:'<circle cx="177" cy="103" r="3"/>'}]},
+{e:'✈️',n:['L’avion','The airplane'],r:[
+ {n:['les ailes','the wings'],c:'Blue',s:'<polygon points="90,100 122,100 100,160 68,160"/><polygon points="90,100 122,100 100,40 68,40"/>'},
+ {n:['la queue','the tail'],c:'Orange',s:'<polygon points="38,98 62,98 34,60 22,60"/>'},
+ {n:['le corps','the body'],c:'Red',s:'<ellipse cx="100" cy="100" rx="78" ry="20"/>'},
+ {n:['les hublots','the windows'],c:'Yellow',s:'<circle cx="118" cy="98" r="4"/><circle cx="134" cy="98" r="4"/><circle cx="150" cy="98" r="4"/>'}]},
+{e:'🚚',n:['Le camion','The truck'],r:[
+ {n:['la remorque','the trailer'],c:'Blue',s:'<rect x="15" y="60" width="95" height="70"/>'},
+ {n:['la cabine','the cab'],c:'Red',s:'<path d="M112 80 L112 130 L185 130 L185 100 L165 80 Z"/>'},
+ {n:['la vitre','the window'],c:'Gray',s:'<path d="M120 86 L120 104 L160 104 L150 86Z"/>'},
+ {n:['les roues','the wheels'],c:'Black',s:'<circle cx="45" cy="136" r="17"/><circle cx="95" cy="136" r="17"/><circle cx="155" cy="136" r="17"/>'},
+ {n:['le phare','the headlight'],c:'Yellow',s:'<rect x="177" y="112" width="8" height="8" rx="2"/>'}]}
+);
+
+/* ============ Variété : questions du quiz ============ */
+const QALT={
+'Quelle est cette couleur ?':['Quelle est cette couleur ?','De quelle couleur est-ce ?','Sais-tu dire cette couleur ?'],
+'Quelle est cette forme ?':['Quelle est cette forme ?','Comment s’appelle cette forme ?','Sais-tu nommer cette forme ?'],
+'Quel est cet animal ?':['Quel est cet animal ?','Qui est cet animal ?','Peux-tu nommer cet animal ?'],
+'Quel est ce mot ?':['Quel est ce mot ?','Comment s’appelle cette image ?','Quel mot va avec cette image ?'],
+'Combien y en a-t-il ?':['Combien y en a-t-il ?','Peux-tu les compter ?','Combien en vois-tu ?'],
+'What color is this?':['What color is this?','Which color is this?','Can you name this color?'],
+'What shape is this?':['What shape is this?','What is this shape called?','Can you name this shape?'],
+'What animal is this?':['What animal is this?','Who is this animal?','Can you name this animal?'],
+'What is this word?':['What is this word?','What is this picture called?','Which word goes with this picture?'],
+'How many are there?':['How many are there?','Can you count them?','How many do you see?']};
+/* ============ Progression, révisions, album, écriture, espace parents ============ */
+Object.assign(UI.fr,{write:'Écriture',tSession:'Séance du Maître',tPick:'Choisir une lettre',album:'Mon album',rReview:'Révision du Maître',parents:'Espace parents'});
+Object.assign(UI.en,{write:'Writing',tSession:'Teacher’s session',tPick:'Pick a letter',album:'My album',rReview:'Teacher’s review',parents:'Parents area'});
+
+/* --- suivi par enfant --- */
+const dkey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+function readSt(n){let o=null;try{o=JSON.parse(store.get('st:'+n,'null'))}catch(e){}o=o&&typeof o==='object'?o:{};o.items=o.items||{};o.days=o.days||{};o.tot=o.tot||{};o.badges=o.badges||[];o.tales=o.tales||{};o.stk=o.stk||0;return o}
+let ST=null,STk='';
+function st(){if(ST&&STk===kid)return ST;ST=readSt(kid);STk=kid;return ST}
+function saveSt(){if(ST)store.set('st:'+kid,JSON.stringify(ST))}
+function bump(key,n){
+  const s=st();n=n||1;s.tot[key]=(s.tot[key]||0)+n;
+  const dk=dkey(new Date());const d=s.days[dk]=s.days[dk]||{};d[key]=(d[key]||0)+n;
+  const ks=Object.keys(s.days).sort();while(ks.length>60)delete s.days[ks.shift()];
+  saveSt();checkBadges();
+}
+function streak(){const s=st();const d=new Date();let c=0;if(!s.days[dkey(d)])d.setDate(d.getDate()-1);while(s.days[dkey(d)]){c++;d.setDate(d.getDate()-1)}return c}
+function recItem(it,res){
+  const s=st();const k=lang+'|'+it.type+'|'+it.text;
+  const e=s.items[k]=s.items[k]||{t:it.type,x:it.text,s:it.syl?it.syl.join('-'):'',l:lang,ok:0,ko:0,self:0};
+  e[res]++;saveSt();
+}
+function recLetter(ch,res){
+  const s=st();const k='*|letter|'+ch;
+  const e=s.items[k]=s.items[k]||{t:'letter',x:ch,s:'',l:'*',ok:0,ko:0,self:0};
+  e[res]++;saveSt();
+}
+const weakList=type=>Object.values(st().items).filter(e=>e.t!=='letter'&&e.l===lang&&(!type||e.t===type)&&e.ko-e.ok-e.self>0);
+const mkItem=(type,x)=>type==='syl'?{type,syl:x,text:x.join('')}:{type,text:x};
+function fromEntry(e){const it=e.t==='syl'?{type:'syl',syl:e.s.split('-'),text:e.x}:{type:e.t,text:e.x};it.rev=true;return it}
+function markTale(i){const s=st();if(!s.tales[i]){s.tales[i]=1;saveSt();bump('tales');}}
+
+/* --- révision du Maître --- */
+function reviewMenu(){
+  if(!weakList().length){
+    screen(T('rReview'),`<div class="hero"><span class="owl" id="mowl">🦉</span><div class="bubble" id="mbub"></div></div><div class="center"><button class="btn o" id="bk">🏠 ${T('menu')}</button></div>`);
+    say(L(`Bravo ${kid} ! Tu n’as rien à revoir pour le moment.`,`Well done ${kid}! You have nothing to review right now.`));
+    $('#bk').onclick=goHome;return;
+  }
+  readSession(()=>shuffle(weakList()).slice(0,6).map(fromEntry),T('rReview'),false);
+}
+
+/* --- notifications --- */
+const toastQ=[];let toastBusy=false;
+function toast(m){toastQ.push(m);if(!toastBusy)nextToast()}
+function nextToast(){
+  const m=toastQ.shift();if(!m){toastBusy=false;return}
+  toastBusy=true;let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t)}
+  t.textContent=m;t.classList.add('show');
+  setTimeout(()=>{t.classList.remove('show');setTimeout(nextToast,350)},3200);
+}
+
+/* --- autocollants & badges --- */
+const STK=[['🐣','Poussin','Chick',3],['🐱','Chat','Cat',8],['🐶','Chien','Dog',15],['🐸','Grenouille','Frog',25],['🐒','Singe','Monkey',35],['🦒','Girafe','Giraffe',50],['🐘','Éléphant','Elephant',65],['🦁','Lion','Lion',80],['🦓','Zèbre','Zebra',100],['🐢','Tortue','Turtle',120],['🦋','Papillon','Butterfly',145],['🐬','Dauphin','Dolphin',170],['🦜','Perroquet','Parrot',200],['🐆','Léopard','Leopard',230],['🦄','Licorne','Unicorn',260],['🚀','Fusée','Rocket',300],['🌈','Arc-en-ciel','Rainbow',340],['👑','Couronne','Crown',380],['🏆','Trophée','Trophy',450],['🌟','Super étoile','Super star',550]];
+const BADGES=[
+{id:'r1',e:'📖',n:['Premier mot','First word'],d:['Lis ton premier mot.','Read your first word.'],test:s=>(s.tot.read_ok||0)>=1},
+{id:'r10',e:'📚',n:['Lecteur','Reader'],d:['Lis 10 mots ou phrases.','Read 10 words or sentences.'],test:s=>(s.tot.read_ok||0)>=10},
+{id:'r50',e:'🎓',n:['Grand lecteur','Great reader'],d:['Lis 50 mots ou phrases.','Read 50 words or sentences.'],test:s=>(s.tot.read_ok||0)>=50},
+{id:'w1',e:'✍️',n:['Premier tracé','First trace'],d:['Trace ta première lettre.','Trace your first letter.'],test:s=>(s.tot.trace_ok||0)>=1},
+{id:'w20',e:'🖋️',n:['Écrivain','Writer'],d:['Trace 20 lettres.','Trace 20 letters.'],test:s=>(s.tot.trace_ok||0)>=20},
+{id:'c1',e:'🎨',n:['Petit artiste','Little artist'],d:['Termine un coloriage.','Finish a coloring.'],test:s=>(s.tot.color||0)>=1},
+{id:'c5',e:'🖼️',n:['Grand artiste','Great artist'],d:['Termine 5 coloriages.','Finish 5 colorings.'],test:s=>(s.tot.color||0)>=5},
+{id:'q20',e:'🧠',n:['Savant','Scholar'],d:['20 bonnes réponses aux quiz.','20 right quiz answers.'],test:s=>(s.tot.quiz_ok||0)>=20},
+{id:'t3',e:'📜',n:['Conteur','Storyteller'],d:['Écoute 3 contes.','Listen to 3 stories.'],test:s=>Object.keys(s.tales).length>=3},
+{id:'rv3',e:'🔁',n:['Courageux','Brave'],d:['Réussis 3 mots à revoir.','Master 3 words to review.'],test:s=>(s.tot.rev_ok||0)>=3},
+{id:'s3',e:'🔥',n:['3 jours de suite','3 days in a row'],d:['Joue 3 jours de suite.','Play 3 days in a row.'],test:()=>streak()>=3},
+{id:'s7',e:'🌟',n:['7 jours de suite','7 days in a row'],d:['Joue 7 jours de suite.','Play 7 days in a row.'],test:()=>streak()>=7}];
+function checkBadges(){
+  const s=st();const nw=BADGES.filter(b=>!s.badges.includes(b.id)&&b.test(s));
+  if(nw.length){nw.forEach(b=>s.badges.push(b.id));saveSt();toast('🏅 '+L('Nouveau badge : ','New badge: ')+nw.map(b=>b.e+' '+b.n[li()]).join(' · '));sfxOk();}
+}
+function checkStickers(){
+  const s=st();const n=STK.filter(x=>stars>=x[3]).length;
+  if(n>s.stk){const x=STK[n-1];s.stk=n;saveSt();toast('🎉 '+L('Nouvel autocollant : ','New sticker: ')+x[0]+' '+x[li()+1]);sfxOk();}
+}
+function albumScreen(){
+  const s=st();const un=STK.filter(x=>stars>=x[3]).length;
+  const next=STK.find(x=>stars<x[3]);
+  screen(T('album'),`<div class="hero"><span class="owl" id="mowl">🦉</span><div class="bubble" id="mbub"></div></div>
+  <div class="small2 center">⭐ ${stars} · ${un}/${STK.length} ${L('autocollants','stickers')} · ${s.badges.length}/${BADGES.length} badges · 🔥 ${streak()}</div>
+  <div class="grid sm">${STK.map((x,k)=>{const o=stars>=x[3];return `<button class="tile s stkb ${o?'':'lock'}" data-i="${k}" style="background:${o?col(k):'#cfcfd8'}">${o?x[0]:'🔒'}<span class="stn">${o?x[li()+1]:x[3]+'⭐'}</span></button>`}).join('')}</div>
+  <div class="bdg">${BADGES.map(b=>{const o=s.badges.includes(b.id);return `<div class="bd ${o?'':'lock'}"><span class="be">${o?b.e:'🔒'}</span><span><b>${b.n[li()]}</b><br><small>${b.d[li()]}</small></span></div>`}).join('')}</div>`);
+  bindTiles(STK.map(x=>()=>{if(stars>=x[3])say(x[li()+1]+' !');else say(L(`Encore ${x[3]-stars} étoiles pour débloquer ce autocollant.`,`${x[3]-stars} more stars to unlock this sticker.`));}));
+  say(next?L(`${kid}, tu as ${stars} étoiles. Encore ${next[3]-stars} pour le prochain autocollant !`,`${kid}, you have ${stars} stars. ${next[3]-stars} more for the next sticker!`):L(`Bravo ${kid}, tu as tous les autocollants !`,`Well done ${kid}, you have all the stickers!`));
+}
+
+/* ============ Écriture : tracer les lettres ============ */
+let tcase=store.get('tcase','up');
+function glyphCanvas(ch,W,extra,color){
+  const c=document.createElement('canvas');c.width=c.height=W;const g=c.getContext('2d');
+  const FONT=px=>`bold ${px}px "Arial Rounded MT Bold","Trebuchet MS",Arial,sans-serif`;
+  g.font=FONT(100);let m=g.measureText(ch);
+  const bw=(m.actualBoundingBoxLeft||0)+(m.actualBoundingBoxRight||m.width),bh=(m.actualBoundingBoxAscent||75)+(m.actualBoundingBoxDescent||0);
+  const px=Math.min(300,100*0.72*W/Math.max(bw,bh));
+  g.font=FONT(px);m=g.measureText(ch);
+  const l=m.actualBoundingBoxLeft||0,r=m.actualBoundingBoxRight||m.width,a=m.actualBoundingBoxAscent||px*.72,d=m.actualBoundingBoxDescent||0;
+  const x=W/2-(r-l)/2,y=W/2+(a-d)/2;
+  g.textAlign='left';g.textBaseline='alphabetic';g.fillStyle=g.strokeStyle=color||'#000';
+  g.fillText(ch,x,y);
+  if(extra){g.lineWidth=extra;g.lineJoin='round';g.strokeText(ch,x,y)}
+  return c;
+}
+function traceMenu(){menu('write',[{e:'✍️',k:'tSession',fn:()=>traceSession(null)},{e:'🔠',k:'tPick',fn:tracePick}]);}
+function tracePick(){gridView(T('tPick'),ALPHA,(it,i)=>`<button class="tile s" data-i="${i}" style="background:${col(i)}">${tcase==='up'?it.l:it.l.toLowerCase()}</button>`,(it)=>show(()=>traceSession([it])),true);}
+function pickLetters(n){
+  const weak=Object.values(st().items).filter(e=>e.t==='letter'&&e.ko-e.ok>0).map(e=>ALPHA.find(a=>a.l===e.x)).filter(Boolean);
+  const out=shuffle(weak).slice(0,weak.length?Math.max(1,Math.floor(n/3)):0);
+  fresh('trace',ALPHA,n).forEach(a=>{if(out.length<n&&!out.includes(a))out.push(a)});
+  return shuffle(out);
+}
+function traceSession(fixed){
+  const letters=fixed||pickLetters(5);const n=letters.length;let i=0,good=0;
+  const W=320;let strokes=[],cur=null,tries=0,busy=false,demo=false,ch='';
+  function measure(){
+    const mk=w=>{const c=document.createElement('canvas');c.width=c.height=W;const x=c.getContext('2d');x.lineCap=x.lineJoin='round';x.strokeStyle=x.fillStyle='#000';x.lineWidth=w;
+      strokes.forEach(s=>{if(s.length===1){x.beginPath();x.arc(s[0][0],s[0][1],w/2,0,7);x.fill();return}x.beginPath();x.moveTo(s[0][0],s[0][1]);for(let k=1;k<s.length;k++)x.lineTo(s[k][0],s[k][1]);x.stroke()});
+      return x.getImageData(0,0,W,W).data};
+    const S=mk(20),D=mk(56);
+    const G=glyphCanvas(ch,W,0).getContext('2d').getImageData(0,0,W,W).data;
+    const Gd=glyphCanvas(ch,W,50).getContext('2d').getImageData(0,0,W,W).data;
+    let sp=0,inside=0,gp=0,cov=0;
+    for(let p=3;p<S.length;p+=4){if(S[p]>100){sp++;if(Gd[p]>100)inside++}if(G[p]>100){gp++;if(D[p]>100)cov++}}
+    return{acc:sp?inside/sp:0,cov:gp?cov/gp:0,sp,gp};
+  }
+  function render(){
+    const it=letters[i];strokes=[];cur=null;tries=0;busy=false;demo=false;
+    ch=tcase==='up'?it.l:it.l.toLowerCase();
+    screen(T('write'),`<div class="prog"><i style="width:${i/n*100}%"></i></div>
+    <div class="hero"><span class="owl" id="mowl">🦉</span><div class="bubble" id="mbub">…</div></div>
+    <div class="levels"><button class="pill ${tcase==='up'?'on':''}" id="cu">ABC</button><button class="pill ${tcase==='lo'?'on':''}" id="cl">abc</button></div>
+    <div class="card" style="padding:8px"><canvas id="tc" width="${W}" height="${W}" class="tcv"></canvas></div>
+    <div class="center"><button class="btn g" id="tchk">✅ ${L('Vérifier','Check')}</button><button class="btn o" id="tclr">🧽 ${L('Effacer','Clear')}</button><button class="btn" id="thear">🔊</button></div>`);
+    const cv=$('#tc'),g=cv.getContext('2d');
+    const guide=glyphCanvas(ch,W,0,'#d9ccff'),solid=glyphCanvas(ch,W,0,'#a58bff');
+    const redraw=()=>{
+      g.clearRect(0,0,W,W);g.drawImage(demo?solid:guide,0,0);
+      g.lineCap=g.lineJoin='round';g.strokeStyle=g.fillStyle='#7c4dff';g.lineWidth=18;
+      strokes.forEach(s=>{if(s.length===1){g.beginPath();g.arc(s[0][0],s[0][1],9,0,7);g.fill();return}g.beginPath();g.moveTo(s[0][0],s[0][1]);for(let k=1;k<s.length;k++)g.lineTo(s[k][0],s[k][1]);g.stroke()});
+    };
+    const pt=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*W/r.width,(e.clientY-r.top)*W/r.height]};
+    cv.onpointerdown=e=>{if(busy)return;e.preventDefault();try{cv.setPointerCapture(e.pointerId)}catch(x){}cur=[pt(e)];strokes.push(cur);redraw()};
+    cv.onpointermove=e=>{if(!cur)return;e.preventDefault();cur.push(pt(e));redraw()};
+    cv.onpointerup=cv.onpointercancel=()=>{cur=null};
+    redraw();
+    const sayLetter=()=>T('isFor')(it.l,it[lang][0]);
+    $('#thear').onclick=()=>speak(sayLetter());
+    $('#tclr').onclick=()=>{if(busy)return;strokes=[];redraw()};
+    $('#cu').onclick=()=>{tcase='up';store.set('tcase','up');render()};
+    $('#cl').onclick=()=>{tcase='lo';store.set('tcase','lo');render()};
+    $('#tchk').onclick=()=>{
+      if(busy)return;
+      if(!strokes.length){say(L('Dessine d’abord la lettre avec ton doigt.','First draw the letter with your finger.'));return}
+      busy=true;const r=measure();
+      const scrib=r.sp>r.gp*1.1;
+      if(r.acc>=.7&&r.cov>=.5&&r.sp>200&&!scrib){
+        good++;recLetter(it.l,'ok');bump('trace_ok');if(tries===0)addStar();sfxOk();
+        say(praise(),()=>gt(()=>{i++;if(i>=n)end();else render()},300));
+      }else{
+        tries++;if(tries===1){recLetter(it.l,'ko');bump('trace_ko')}
+        if(tries<2){
+          busy=false;strokes=[];redraw();sfxNo();
+          say(scrib?V('tscrib',['Doucement ! Trace la lettre une seule fois, sans tout colorier.','Oh là là, ça fait beaucoup de traits. Trace la lettre une seule fois.'],['Gently! Trace the letter just once, without filling it in.','Oh my, that is a lot of lines. Trace the letter just once.']):V('tfail',['Presque ! Suis bien la lettre avec ton doigt.','Essaie encore, {n}. Reste sur la lettre.','Pas tout à fait. Recommence doucement.'],['Almost! Follow the letter with your finger.','Try again, {n}. Stay on the letter.','Not quite. Start again slowly.']));
+        }else{
+          demo=true;strokes=[];redraw();
+          say(V('tgive',['Ce n’est pas grave, regarde la lettre. On continue !','Voilà comment elle ressemble. On passe à la suivante !'],['No worries, look at the letter. Let’s continue!','Here is how it looks. On to the next one!']),()=>gt(()=>{i++;if(i>=n)end();else render()},1200));
+        }
+      }
+    };
+    say(V('tintro',['Regarde, {n}. Voici la lettre '+it.l+'. '+sayLetter()+'. Trace-la avec ton doigt.','Voici la lettre '+it.l+', {n}. '+sayLetter()+'. À toi de la dessiner !'],['Look, {n}. Here is the letter '+it.l+'. '+sayLetter()+'. Trace it with your finger.','Here is the letter '+it.l+', {n}. '+sayLetter()+'. Your turn to draw it!']));
+  }
+  function end(){
+    stopSpeech();
+    const msg=L(`Bravo ${kid} ! Tu as bien tracé ${good} lettre${good>1?'s':''} sur ${n}.`,`Well done ${kid}! You traced ${good} out of ${n} letters.`);
+    screen(T('write'),`<div class="hero"><span class="owl" id="mowl">🦉</span><div class="bubble" id="mbub">${esc(msg)}</div></div><div class="card pop"><div class="big">${good>=n*.7?'🏆':'👏'}</div><div class="objs">${'⭐'.repeat(good)}</div></div>
+    <div class="center"><button class="btn g" id="again">🔁 ${T('again')}</button><button class="btn o" id="menu">🏠 ${T('menu')}</button></div>`);
+    $('#again').onclick=()=>traceSession(fixed?fixed:null);
+    $('#menu').onclick=goHome;sfxOk();say(msg);
+  }
+  render();
+}
+
+/* ============ Espace parents ============ */
+const hashPc=s=>{let h=5381;for(const c of 'pc:'+s)h=((h<<5)+h+c.charCodeAt(0))>>>0;return String(h)};
+let pcFails=0,pcLock=0;
+const digits=e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,4)};
+function parentGate(){
+  const has=!!store.get('pc','');
+  screen(T('parents'),`<div class="card"><div class="qtext">${has?L('Entre le code parent','Enter the parent code'):L('Crée un code parent à 4 chiffres','Create a 4-digit parent code')}</div>
+  <input class="inp" id="pc1" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="••••">
+  ${has?'':`<input class="inp" id="pc2" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="${L('Répète le code','Repeat the code')}" style="margin-top:10px">`}
+  <div class="err" id="err"></div><button class="btn g" id="pok">✅ OK</button>
+  <div class="small2">${has?L('Code oublié ? Effacez les données du site dans le navigateur (cela efface aussi les progrès).','Forgot the code? Clear the site data in the browser (this also erases progress).'):L('Ce code protège l’espace parents. Il reste sur cet appareil.','This code protects the parents area. It stays on this device.')}</div></div>`);
+  $('#pc1').oninput=digits;const p2=$('#pc2');if(p2)p2.oninput=digits;
+  $('#pok').onclick=()=>{
+    const v=$('#pc1').value,err=$('#err');
+    if(!/^\d{4}$/.test(v)){err.textContent=L('4 chiffres, s’il te plaît.','4 digits, please.');return}
+    if(has){
+      if(Date.now()<pcLock){err.textContent=L('Trop d’essais. Réessaie dans un moment.','Too many tries. Try again in a moment.');return}
+      if(hashPc(v)===store.get('pc','')){pcFails=0;show(()=>parentHome(kid),false)}
+      else{pcFails++;err.textContent=L('Code incorrect.','Wrong code.');if(pcFails>=5){pcLock=Date.now()+30000;pcFails=0}}
+    }else{
+      if(v!==$('#pc2').value){err.textContent=L('Les deux codes sont différents.','The two codes differ.');return}
+      store.set('pc',hashPc(v));show(()=>parentHome(kid),false);
+    }
+  };
+}
+function wipeKid(name){
+  try{Object.keys(localStorage).filter(k=>k==='st:'+name||k==='stars:'+name||k.startsWith('seen:'+name+':')).forEach(k=>localStorage.removeItem(k))}catch(e){}
+  const p=getProfiles().filter(x=>x!==name);store.set('profiles',JSON.stringify(p));
+  if(name===kid){kid='';store.set('name','');ST=null;stars=0}
+}
+function parentHome(sel){
+  const profs=getProfiles();sel=sel||profs[0];
+  if(!sel){screen(T('parents'),`<div class="card">${L('Aucun enfant inscrit pour le moment.','No child registered yet.')}</div>`);return}
+  const s=readSt(sel);const stars0=+store.get('stars:'+sel,0);
+  const its=Object.values(s.items);
+  const okN=its.filter(e=>e.t!=='letter').reduce((a,e)=>a+e.ok+e.self,0);
+  const selfN=its.filter(e=>e.t!=='letter').reduce((a,e)=>a+e.self,0);
+  const weak=its.filter(e=>e.t!=='letter'&&e.ko-e.ok-e.self>0).sort((a,b)=>(b.ko-b.ok-b.self)-(a.ko-a.ok-a.self));
+  const weakL=its.filter(e=>e.t==='letter'&&e.ko-e.ok>0).map(e=>e.x);
+  const qo=s.tot.quiz_ok||0,qk=s.tot.quiz_ko||0;
+  const tn={syl:L('syllabes','syllables'),word:L('mot','word'),group:L('groupe','group'),sent:L('phrase','sentence')};
+  const days=[];for(let k=6;k>=0;k--){const d=new Date();d.setDate(d.getDate()-k);const v=s.days[dkey(d)]||{};days.push({w:L(['D','L','M','M','J','V','S'],['S','M','T','W','T','F','S'])[d.getDay()],n:Object.values(v).reduce((a,b)=>a+b,0)})}
+  const mx=Math.max(1,...days.map(d=>d.n));
+  screen(T('parents'),`<div class="levels">${profs.map(p=>`<button class="pill ${p===sel?'on':''}" data-pk="${esc(p)}">👤 ${esc(p)}</button>`).join('')}</div>
+  <div class="pgrid">
+   <div class="pc"><b>⭐ ${stars0}</b>${L('étoiles','stars')}</div>
+   <div class="pc"><b>✅ ${okN}</b>${L('lectures réussies','readings done')}${selfN?`<br><small>(${selfN} ${L('sans micro','without mic')})</small>`:''}</div>
+   <div class="pc"><b>🔁 ${weak.length}</b>${L('à revoir','to review')}</div>
+   <div class="pc"><b>✍️ ${s.tot.trace_ok||0}</b>${L('lettres tracées','letters traced')}</div>
+   <div class="pc"><b>🧠 ${qo+qk?Math.round(100*qo/(qo+qk))+'%':'–'}</b>${L('réussite aux quiz','quiz success')}</div>
+   <div class="pc"><b>🎨 ${s.tot.color||0}</b>${L('coloriages finis','colorings done')}</div>
+   <div class="pc"><b>📜 ${Object.keys(s.tales).length}</b>${L('contes écoutés','stories heard')}</div>
+   <div class="pc"><b>🏅 ${s.badges.length}/${BADGES.length}</b>badges</div>
+  </div>
+  <div class="card" style="margin:10px 14px"><div class="qtext" style="margin-top:0">${L('7 derniers jours','Last 7 days')}</div>
+   <div class="bars">${days.map(d=>`<div class="bar"><i style="height:${d.n?8+Math.round(52*d.n/mx):3}px"></i><span>${d.w}</span></div>`).join('')}</div></div>
+  <div class="card" style="margin:10px 14px;text-align:left"><div class="qtext" style="margin-top:0">${L('À revoir','To review')}</div>
+   ${weak.length?weak.slice(0,8).map(e=>`<span class="chip">${esc(e.x)} <small>(${tn[e.t]||e.t})</small></span>`).join(' '):`<small>${L('Rien à revoir 🎉','Nothing to review 🎉')}</small>`}
+   ${weakL.length?`<div style="margin-top:8px"><small>${L('Lettres à retravailler :','Letters to practice:')}</small> ${weakL.map(l=>`<span class="chip">${esc(l)}</span>`).join(' ')}</div>`:''}</div>
+  <div class="card" style="margin:10px 14px"><div class="qtext" style="margin-top:0">${L('Réglages','Settings')}</div>
+   <div class="small2" style="margin:4px 0">${L('Niveau','Level')}</div>
+   <div class="levels">${T('ages').map((a,i)=>`<button class="pill ${level===i+1?'on':''}" data-lv="${i+1}">${a}</button>`).join('')}</div>
+   <div class="small2" style="margin:8px 0 4px">${L('Micro (reconnaissance vocale)','Microphone (voice recognition)')}</div>
+   <button class="pill ${micPref?'on':''}" id="pmic">🎤 ${micPref?L('Activé','On'):L('Coupé','Off')}</button>
+   <div class="small2">${L('Avec Chrome, le son du micro est envoyé à Google pour être transcrit. Coupez le micro si vous ne le souhaitez pas : l’enfant peut alors lire avec le bouton « J’ai lu ».','With Chrome, microphone audio is sent to Google to be transcribed. Turn the mic off if you prefer: the child can then use the “I read it” button.')}</div>
+   <div class="center"><button class="btn" id="pcode">🔑 ${L('Changer le code','Change code')}</button><button class="btn r" id="pwipe">🗑️ ${L('Effacer les données de','Erase data of')} ${esc(sel)}</button></div></div>`);
+  document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>show(()=>parentHome(b.dataset.pk),false));
+  document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{level=+b.dataset.lv;store.set('level',level);show(()=>parentHome(sel),false)});
+  $('#pmic').onclick=()=>{micPref=!micPref;micDead=false;store.set('mic',micPref?'1':'0');show(()=>parentHome(sel),false)};
+  $('#pcode').onclick=()=>{store.set('pc','');show(parentGate,false)};
+  let arm=false;
+  $('#pwipe').onclick=()=>{
+    if(!arm){arm=true;$('#pwipe').textContent='⚠️ '+L('Touche encore pour confirmer','Tap again to confirm');return}
+    wipeKid(sel);
+    if(!kid)show(register,false);else show(()=>parentHome(),false);
+  };
+}
+
+/* ============ Contenu de chez nous (Côte d’Ivoire) ============ */
+const RDI={
+fr:{
+ syl:[[['pa','gne'],['ma','ïs'],['mi','el']],[['at','tié','ké'],['al','lo','co'],['ma','ni','oc'],['i','gna','me'],['la','gu','ne'],['ba','la','fon'],['A','bi','djan'],['Co','co','dy'],['Yo','pou','gon']],[['Ya','mous','sou','kro'],['San','Pé','dro'],['Ko','ro','go'],['ba','na','ne','plan','tain']]],
+ word:[['pagne','maïs','miel'],['attiéké','alloco','manioc','igname','lagune','Abidjan','marché','foutou'],['Yamoussoukro','kédjenou','Grand-Bassam','Cocody','Treichville','Yopougon','Adjamé']],
+ group:[['le pagne','du maïs','le marché','une igname','du manioc','la lagune'],['de l’attiéké chaud','un pagne coloré','du poisson braisé','le grand baobab','les bananes plantain','la lagune Ébrié','le maïs du village'],['le marché de Treichville','le pont de la lagune','la basilique de Yamoussoukro','les plages de Grand-Bassam','un bon plat de kédjenou','les enfants de Cocody','le bateau-bus d’Abidjan','le festival des masques']],
+ sent:[['Aya aime l’attiéké.','Koffi mange du maïs.','Le pagne est beau.','Adjoua va au marché.','Yao pêche un poisson.'],['Aya achète de l’attiéké au marché.','Kouassi mange de l’alloco avec sa sœur.','Maman porte un beau pagne le dimanche.','Le bateau-bus traverse la lagune.','Les enfants jouent sur la plage de Bassam.','Papa prépare du poisson braisé.'],['À Abidjan, le marché est plein de monde et de couleurs.','Le dimanche, nous mangeons du foutou avec la sauce de grand-mère.','À Yamoussoukro, la grande basilique brille sous le soleil.','Les pêcheurs de Grand-Bassam reviennent avec leurs pirogues pleines de poissons.','Dans mon village, les enfants chantent et dansent pendant la fête.','Les éléphants de la forêt de Taï protègent leurs petits.']]},
+en:{
+ syl:[[['la','goon'],['man','go'],['co','coa']],[['cas','sa','va'],['A','bid','jan']],[['Ya','mous','sou','kro'],['San','Pe','dro']]],
+ word:[['yam','corn','mango','cocoa'],['market','lagoon','cassava','Abidjan','village'],['Yamoussoukro','Grand-Bassam','plantain','Cocody']],
+ group:[['the yam','the corn','the market','a pagne'],['hot attiéké','a colorful pagne','grilled fish','the big baobab','fried plantains','the Ébrié lagoon','the village corn'],['the Treichville market','the lagoon bridge','the Yamoussoukro basilica','the Bassam beaches','a good plate of kédjenou','the Cocody children']],
+ sent:[['Aya likes attiéké.','Koffi eats corn.','The pagne is pretty.','Adjoua goes to market.','Yao catches a fish.'],['Aya buys attiéké at the market.','Kouassi eats alloco with his sister.','Mom wears a beautiful pagne on Sunday.','The water bus crosses the lagoon.','The children play on the Bassam beach.','Dad cooks grilled fish.'],['In Abidjan, the market is full of people and colors.','On Sunday, we eat foutou with grandma’s sauce.','In Yamoussoukro, the big basilica shines in the sun.','The Grand-Bassam fishermen come back with their canoes full of fish.','In my village, the children sing and dance at the festival.','The elephants of the Taï forest protect their babies.']]}
+};
+['fr','en'].forEach(l=>['syl','word','group','sent'].forEach(t=>RDI[l][t].forEach((arr,lv)=>RD[l][t][lv].push(...arr))));
+
+CULTURE.push(
+{lv:1,q:['Avec quoi prépare-t-on l’attiéké ?','What is attiéké made from?'],o:[['Du manioc','Cassava'],['Du riz','Rice'],['Des pâtes','Pasta']],a:0},
+{lv:1,q:['Quel animal est le symbole de la Côte d’Ivoire ?','Which animal is the symbol of Côte d’Ivoire?'],o:[['L’éléphant','The elephant'],['Le requin','The shark'],['Le pingouin','The penguin']],a:0},
+{lv:2,q:['Quelle est la langue officielle de la Côte d’Ivoire ?','What is the official language of Côte d’Ivoire?'],o:[['Le français','French'],['L’anglais','English'],['L’espagnol','Spanish']],a:0},
+{lv:2,q:['Quelles sont les couleurs du drapeau ivoirien ?','What are the colors of the Ivorian flag?'],o:[['Orange, blanc, vert','Orange, white, green'],['Rouge, jaune, vert','Red, yellow, green'],['Bleu, blanc, rouge','Blue, white, red']],a:0},
+{lv:2,q:['Dans quelle ville se trouve la basilique Notre-Dame de la Paix ?','In which city is the Basilica of Our Lady of Peace?'],o:[['Yamoussoukro','Yamoussoukro'],['Abidjan','Abidjan'],['Korhogo','Korhogo']],a:0},
+{lv:3,q:['Quelle ville est la capitale économique de la Côte d’Ivoire ?','Which city is the economic capital of Côte d’Ivoire?'],o:[['Abidjan','Abidjan'],['Yamoussoukro','Yamoussoukro'],['Bouaké','Bouaké']],a:0},
+{lv:3,q:['Quel océan borde la Côte d’Ivoire au sud ?','Which ocean borders Côte d’Ivoire to the south?'],o:[['L’océan Atlantique','The Atlantic Ocean'],['L’océan Pacifique','The Pacific Ocean'],['L’océan Indien','The Indian Ocean']],a:0});
+
+TALES.push(
+{e:'🛒',t:['Aya au marché de Treichville','Aya at the Treichville Market'],
+ p:[['Un samedi, Aya accompagna sa maman au grand marché de Treichville. Il y avait du monde, des couleurs et de bonnes odeurs d’attiéké et de poisson braisé.','One Saturday, Aya went with her mom to the big Treichville market. There were crowds, colors and good smells of attiéké and grilled fish.'],
+ ['Soudain, Aya vit un petit garçon qui pleurait. « Je ne trouve plus ma maman ! » disait-il.','Suddenly, Aya saw a little boy crying. “I cannot find my mom!” he said.'],
+ ['Aya lui prit la main : « Ne pleure pas, je vais t’aider. » Elle demanda à une marchande d’appeler le nom de l’enfant.','Aya took his hand: “Don’t cry, I will help you.” She asked a seller to call out the boy’s name.'],
+ ['Quelques instants plus tard, une dame accourut en pleurant de joie. C’était la maman du petit garçon !','A few moments later, a woman ran over, crying with joy. It was the little boy’s mom!'],
+ ['« Merci, Aya ! » dit la dame. Aya était fière : elle avait aidé quelqu’un.','“Thank you, Aya!” said the woman. Aya was proud: she had helped someone.']],
+ m:['Aider quelqu’un qui est perdu rend le monde plus doux.','Helping someone who is lost makes the world kinder.'],
+ q:{q:['Où Aya est-elle allée avec sa maman ?','Where did Aya go with her mom?'],o:[['Au marché de Treichville','To the Treichville market'],['À l’école','To school'],['À la plage','To the beach']],a:0}},
+{e:'🌳',t:['Le baobab du village','The Village Baobab'],
+ p:[['Dans le village de Kouassi, il y avait un énorme baobab. Les enfants jouaient à l’ombre de ses branches.','In Kouassi’s village, there was an enormous baobab. The children played in the shade of its branches.'],
+ ['Un jour, des enfants voulurent couper une branche pour faire un jeu. Le vieux Konan les arrêta.','One day, some children wanted to cut off a branch to make a game. Old Konan stopped them.'],
+ ['« Ce baobab nous donne de l’ombre, des fruits et une maison pour les oiseaux », dit-il.','“This baobab gives us shade, fruit and a home for the birds,” he said.'],
+ ['Les enfants comprirent. Ensemble, ils arrosèrent le baobab et plantèrent un petit arbre à côté.','The children understood. Together, they watered the baobab and planted a little tree next to it.']],
+ m:['Protéger les arbres, c’est protéger notre maison.','Protecting trees means protecting our home.'],
+ q:{q:['Qui a arrêté les enfants ?','Who stopped the children?'],o:[['Le vieux Konan','Old Konan'],['Le maître','The teacher'],['Le chef de classe','The class leader']],a:0}},
+{e:'⛵',t:['Le petit pêcheur de Grand-Bassam','The Little Fisherman of Grand-Bassam'],
+ p:[['À Grand-Bassam, le petit Yao partit pêcher avec son papa dans une pirogue, au lever du soleil.','In Grand-Bassam, little Yao went fishing with his dad in a canoe at sunrise.'],
+ ['Après une longue attente, Yao sentit quelque chose tirer. Il remonta un tout petit poisson.','After a long wait, Yao felt a tug. He pulled up a very tiny fish.'],
+ ['« Remets-le à l’eau, dit papa. Laisse-le grandir. Un jour, il aura des petits aussi. »','“Put him back in the water,” said Dad. “Let him grow. One day he will have babies too.”'],
+ ['Yao remit le poisson dans la mer. Le lendemain, les filets étaient pleins de beaux gros poissons.','Yao put the fish back in the sea. The next day, the nets were full of beautiful big fish.']],
+ m:['Prendre soin de la nature, c’est penser à demain.','Taking care of nature means thinking about tomorrow.'],
+ q:{q:['Qu’a fait Yao du petit poisson ?','What did Yao do with the little fish?'],o:[['Il l’a remis à l’eau','He put it back'],['Il l’a mangé','He ate it'],['Il l’a vendu','He sold it']],a:0}},
+{e:'🐘',t:['L’éléphant de la forêt de Taï','The Elephant of the Taï Forest'],
+ p:[['Cette année-là, la saison sèche était très longue. La rivière près du village d’Adjoua avait disparu.','That year, the dry season was very long. The river near Adjoua’s village had disappeared.'],
+ ['Un matin, Adjoua vit un grand éléphant marcher doucement vers la forêt de Taï. Elle décida de le suivre.','One morning, Adjoua saw a big elephant walking slowly toward the Taï forest. She decided to follow him.'],
+ ['L’éléphant s’arrêta près d’une source cachée entre les arbres. L’eau était fraîche et claire !','The elephant stopped by a spring hidden between the trees. The water was cool and clear!'],
+ ['Adjoua courut prévenir le village. Tout le monde put boire, et chacun promit de protéger la forêt et la source.','Adjoua ran to tell the village. Everyone could drink, and everyone promised to protect the forest and the spring.']],
+ m:['Quand on partage, il y en a pour tous.','When we share, there is enough for everyone.'],
+ q:{q:['Où l’éléphant a-t-il mené Adjoua ?','Where did the elephant lead Adjoua?'],o:[['À une source dans la forêt','To a spring in the forest'],['À la ville','To the city'],['À la plage','To the beach']],a:0}});
 
 /* ============ Navigation ============ */
 let stack=[],current=null;
@@ -666,7 +1156,7 @@ function updateHeader(){
   $('#lang').textContent=lang==='fr'?'EN':'FR';
   $('#snd').textContent=sound?'🔊':'🔇';
 }
-function addStar(){stars++;store.set('stars:'+kid,stars);updateHeader();}
+function addStar(){stars++;store.set('stars:'+kid,stars);updateHeader();checkStickers();}
 function bindTiles(fns){document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>fns[+b.dataset.i]());}
 function menu(titleKey,items){
   screen(T(titleKey),`<div class="grid">${items.map((it,i)=>`<button class="tile" data-i="${i}" style="background:${col(i)}"><span class="em">${it.e}</span>${T(it.k)}</button>`).join('')}</div>`);
@@ -713,6 +1203,7 @@ function quiz(gen,title){
   function next(){
     if(i>=qs.length)return end();
     const q=qs[i];let tried=false,done=false;
+    if(!q._v){q._v=1;const alt=QALT[q.text];if(alt&&q.say===q.text)q.text=q.say=alt[rnd(alt.length)];}
     screen(title,`<div class="prog"><i style="width:${i/qs.length*100}%"></i></div>
     <div class="card"><div>${q.visual||''}</div><div class="qtext">${q.text}</div><button class="spk" id="spk">🔊</button>${canMic()?' <button class="spk" id="qm" aria-label="mic">🎤</button>':''}</div>
     <div class="opts">${q.opts.map((o,k)=>`<button class="opt" data-k="${k}">${o}</button>`).join('')}</div>`);
@@ -725,12 +1216,12 @@ function quiz(gen,title){
       const k=+b.dataset.k;
       if(k===q.a){
         done=true;b.classList.add('ok','pop');sfxOk();
-        if(!tried){good++;addStar();}
+        if(!tried){good++;addStar();bump('quiz_ok');}
         const pr=T('bravo');if(sound)speak(pr[rnd(pr.length)]);
         setTimeout(()=>{if(f0!==flow)return;i++;next();},1200);
       }else{
-        tried=true;b.classList.add('no');b.disabled=true;sfxNo();
-        if(sound)speak(T('retry'));
+        if(!tried)bump('quiz_ko');tried=true;b.classList.add('no');b.disabled=true;sfxNo();
+        if(sound)speak(V('retry',['Essaie encore !','Presque, réessaie !','Pas tout à fait, essaie une autre !','Oups, regarde bien et réessaie !'],['Try again!','Almost, try again!','Not quite, try another one!','Oops, look carefully and try again!']));
       }
     });
   }
@@ -748,9 +1239,9 @@ function quiz(gen,title){
 
 /* ============ Générateurs de questions ============ */
 const near=c=>{const s=new Set();for(let d=1;d<=8;d++){if(c-d>=0)s.add(c-d);s.add(c+d);}return[...s]};
-function qLetters(){return shuffle(ALPHA).slice(0,8).map(it=>{const w=it[lang];
+function qLetters(){return fresh('letters',ALPHA,8).map(it=>{const w=it[lang];
   return{visual:`<div class="big">${w[1]}</div><div class="word">${w[0]}</div>`,text:T('qFirstLetter'),say:w[0]+'. '+T('qFirstLetter'),...mk(it,ALPHA,x=>x.l)};});}
-function qWords(){return shuffle(ALPHA).slice(0,8).map(it=>{const w=it[lang];
+function qWords(){return fresh('words',ALPHA,8).map(it=>{const w=it[lang];
   return{visual:`<div class="big">${w[1]}</div>`,text:T('qWord'),say:T('qWord'),...mk(it,ALPHA,x=>x[lang][0])};});}
 function qNumbers(){const qs=[];
   for(let k=0;k<8;k++){
@@ -769,14 +1260,14 @@ function qNumbers(){const qs=[];
     }
   }
   return qs;}
-function qColors(){return shuffle(COLORS).slice(0,8).map(c=>({visual:`<span class="sw" style="background:${c.h};width:110px;height:110px;display:inline-block"></span>`,text:T('qColor'),say:T('qColor'),...mk(c,COLORS,x=>x[lang])}));}
-function qShapes(){return shuffle(SHAPES).slice(0,8).map(s=>({visual:svgShape(s.k,COLORS[rnd(7)].h,120),text:T('qShape'),say:T('qShape'),...mk(s,SHAPES,x=>x[lang])}));}
-function qAnimals(){return shuffle(ANIMALS).slice(0,8).map((a,i)=>{
+function qColors(){return fresh('colors',COLORS,8).map(c=>({visual:`<span class="sw" style="background:${c.h};width:110px;height:110px;display:inline-block"></span>`,text:T('qColor'),say:T('qColor'),...mk(c,COLORS,x=>x[lang])}));}
+function qShapes(){return fresh('shapes',SHAPES,8).map(s=>({visual:svgShape(s.k,COLORS[rnd(7)].h,120),text:T('qShape'),say:T('qShape'),...mk(s,SHAPES,x=>x[lang])}));}
+function qAnimals(){return fresh('animals',ANIMALS,8).map((a,i)=>{
   const fact=level>1&&i%2===1;
   return fact?{visual:'',text:a.f[li()],say:a.f[li()]+' '+T('qFact'),...mk(a,ANIMALS,x=>`<span class="oe">${x.e}</span>${x[lang]}`)}
   :{visual:`<div class="big">${a.e}</div>`,text:T('qAnimal'),say:T('qAnimal'),...mk(a,ANIMALS,x=>x[lang])};});}
-function qCulture(){const pool=CULTURE.filter(x=>x.lv<=level);return shuffle(pool).slice(0,8).map(fromQA);}
-function qRiddles(){return shuffle(RIDDLES).slice(0,6).map(r=>({visual:'<div class="big">❓</div>',text:r.q[li()],say:r.q[li()],...mk(r,RIDDLES,x=>`<span class="oe">${x.e}</span>${x.a[li()]}`)}));}
+function qCulture(){const pool=CULTURE.filter(x=>x.lv<=level);return fresh('culture'+level,pool,8).map(fromQA);}
+function qRiddles(){return fresh('riddles',RIDDLES,6).map(r=>({visual:'<div class="big">❓</div>',text:r.q[li()],say:r.q[li()],...mk(r,RIDDLES,x=>`<span class="oe">${x.e}</span>${x.a[li()]}`)}));}
 
 /* ============ Contes ============ */
 function taleList(){
@@ -784,7 +1275,7 @@ function taleList(){
   bindTiles(TALES.map((t,i)=>()=>show(()=>taleView(i))));
 }
 function taleView(i){
-  const t=TALES[i];let reading=false;
+  const t=TALES[i];let reading=false;markTale(i);
   screen(t.t[li()],`<div class="center"><div class="big">${t.e}</div>
   <button class="btn g" id="play">▶ ${T('listen')}</button></div>
   ${t.p.map((p,k)=>`<div class="para" id="p${k}">${p[li()]}</div>`).join('')}
@@ -819,35 +1310,36 @@ function home(){
   const tiles=[
     {e:'🎓',k:'lesson',fn:masterLesson},
     {e:'📖',k:'readMenu',fn:readMenu},
+    {e:'✍️',k:'write',fn:traceMenu},
     {e:'🖍️',k:'coloring',fn:colorPick},
+    {e:'🏅',k:'album',fn:albumScreen},
     {e:'🔤',k:'alpha',fn:()=>menu('alpha',[{e:'🔠',k:'learnLetters',fn:learnLetters},{e:'🎯',k:'quizLetters',fn:()=>quiz(qLetters,T('quizLetters'))},{e:'📚',k:'quizWords',fn:()=>quiz(qWords,T('quizWords'))}])},
     {e:'🔢',k:'nums',fn:()=>menu('nums',[{e:'1️⃣',k:'learnNums',fn:learnNums},{e:'➕',k:'quiz',fn:()=>quiz(qNumbers,T('nums'))}])},
     {e:'🎨',k:'colors',fn:()=>menu('colors',[{e:'🌈',k:'learnColors',fn:learnColors},{e:'🔷',k:'learnShapes',fn:learnShapes},{e:'🖍️',k:'quizColors',fn:()=>quiz(qColors,T('quizColors'))},{e:'🔶',k:'quizShapes',fn:()=>quiz(qShapes,T('quizShapes'))}])},
     {e:'🦁',k:'animals',fn:()=>menu('animals',[{e:'🐘',k:'discover',fn:learnAnimals},{e:'🐾',k:'quizAnimals',fn:()=>quiz(qAnimals,T('quizAnimals'))},{e:'🌍',k:'culture',fn:()=>quiz(qCulture,T('culture'))}])},
-    {e:'🧩',k:'riddles',fn:()=>quiz(qRiddles,T('riddles'))},
-    {e:'📖',k:'tales',fn:taleList}
+    {e:'❓',k:'riddles',fn:()=>quiz(qRiddles,T('riddles'))},
+    {e:'📕',k:'tales',fn:taleList}
   ];
-  tiles[8].e='📕';
   const KW=lang==='fr'
-   ?[[/lecon|maitre|apprendre/,0],[/lire|lecture|syllabe|phrase|mots?\b/,1],[/color|dessin/,2],[/alphabet|lettre/,3],[/chiffre|nombre|compt|calcul/,4],[/couleur|forme/,5],[/animal|animaux/,6],[/devinette/,7],[/conte|histoire/,8]]
-   :[[/lesson|teacher|learn/,0],[/read|syllable|sentence|words?\b/,1],[/\bcolou?r\b|coloring|colouring|paint|draw/,2],[/alphabet|letter/,3],[/number|count|math/,4],[/colou?rs|shape/,5],[/animal/,6],[/riddle/,7],[/stor(y|ies)|tale/,8]];
+   ?[[/lecon|maitre|apprendre/,'lesson'],[/ecri|trace|tracer/,'write'],[/lire|lecture|syllabe|phrase|mots?\b/,'readMenu'],[/color|dessin/,'coloring'],[/album|autocollant|badge|recompense/,'album'],[/alphabet|lettre/,'alpha'],[/chiffre|nombre|compt|calcul/,'nums'],[/couleur|forme/,'colors'],[/animal|animaux/,'animals'],[/devinette/,'riddles'],[/conte|histoire/,'tales']]
+   :[[/lesson|teacher|learn/,'lesson'],[/writ|trac/,'write'],[/read|syllable|sentence|words?\b/,'readMenu'],[/\bcolou?r\b|coloring|colouring|paint|draw/,'coloring'],[/album|sticker|badge|reward/,'album'],[/alphabet|letter/,'alpha'],[/number|count|math/,'nums'],[/colou?rs|shape/,'colors'],[/animal/,'animals'],[/riddle/,'riddles'],[/stor(y|ies)|tale/,'tales']];
   const NEG=/pas bien|\bmal\b|triste|fatigu|malade|peur|ca va pas|\bsad\b|\bbad\b|tired|sick|scared|not good|not fine/;
   const POS=/bien|super|content|heureu|genial|joyeu|ca va|\btop\b|parfait|good|fine|great|happy|\bok\b|okay|\bwell\b|nice/;
   function chat(){
     stopSpeech();
     const ask2=()=>{
       if(!canMic()){say(L('Touche une image pour choisir une activité.','Tap a picture to choose an activity.'));return;}
-      say(L('Que veux-tu faire ? Dis : lire, colorier, chiffres, animaux, contes ou devinettes.','What do you want to do? Say: read, color, numbers, animals, stories or riddles.'),()=>{
+      say(V('ask2',['Que veux-tu faire ? Dis : lire, écrire, colorier, chiffres, animaux, contes ou devinettes.','Qu’est-ce qu’on fait ? Lire, écrire, colorier, compter, ou écouter un conte ?'],['What do you want to do? Say: read, write, color, numbers, animals, stories or riddles.','What shall we do? Read, write, color, count, or listen to a story?']),()=>{
         listen(alts=>{
           if(!alts||!alts.length){say(L('Touche une image pour choisir.','Tap a picture to choose.'));return;}
           const t=norm(alts.join(' | '));
           const hit=KW.find(p=>p[0].test(t));
-          if(hit)say(L('D’accord, allons-y !','OK, let’s go!'),()=>show(tiles[hit[1]].fn));
+          if(hit)say(L('D’accord, allons-y !','OK, let’s go!'),()=>show(tiles.find(x=>x.k===hit[1]).fn));
           else say(L('Je n’ai pas compris. Touche une image pour choisir.','I did not understand. Tap a picture.'));
         });
       });
     };
-    say(L(`Bonjour ${kid} ! Comment vas-tu ?`,`Hello ${kid}! How are you?`),()=>{
+    say(V('hello',['Bonjour {n} ! Comment vas-tu ?','Salut {n} ! Comment ça va aujourd’hui ?','Coucou {n} ! Tu vas bien ?'],['Hello {n}! How are you?','Hi {n}! How are you today?','Hey {n}! Are you doing well?']),()=>{
       if(!canMic()){ask2();return;}
       listen(alts=>{
         if(!alts||!alts.length){ask2();return;}
@@ -860,15 +1352,18 @@ function home(){
       });
     });
   }
-  screen(T('app'),`<div class="hero"><button class="owl" id="mowl" aria-label="talk">🦉</button><div class="bubble" id="mbub">${esc(L(`Bonjour ${kid} ! Touche-moi pour qu’on parle.`,`Hello ${kid}! Tap me and let’s talk.`))}</div></div>
+  const sk=streak();
+  const hb=sk>=2?L(`Déjà ${sk} jours de suite, bravo ${kid} !`,`Already ${sk} days in a row, well done ${kid}!`):V('hb',['Bonjour {n} ! Touche-moi pour qu’on parle.','Salut {n} ! Prêt à apprendre ?','Coucou {n} ! Que veux-tu faire aujourd’hui ?'],['Hello {n}! Tap me and let’s talk.','Hi {n}! Ready to learn?','Hey {n}! What do you want to do today?']);
+  screen(T('app'),`<div class="hero"><button class="owl" id="mowl" aria-label="talk">🦉</button><div class="bubble" id="mbub">${esc(hb)}</div></div>
   <div class="levels">${T('ages').map((a,i)=>`<button class="pill ${level===i+1?'on':''}" data-l="${i+1}">${a}</button>`).join('')}</div>
-  <div class="grid">${tiles.map((t,i)=>`<button class="tile" data-i="${i}" style="background:${col(i)}"><span class="em">${t.e}</span>${T(t.k)}</button>`).join('')}</div>
-  <div class="center"><button class="pill" id="who">👤 ${esc(kid)}</button> ${SR?`<button class="pill" id="mt">🎤 ${micPref?'ON':'OFF'}</button> `:''}${isStandalone()?'':`<button class="pill" id="inst">${T('install')}</button>`}</div>
+  <div class="grid">${tiles.map((t,i)=>`<button class="tile" data-i="${i}" data-key="${t.k}" style="background:${col(i)}"><span class="em">${t.e}</span>${T(t.k)}</button>`).join('')}</div>
+  <div class="center"><button class="pill" id="who">👤 ${esc(kid)}</button> <button class="pill" id="par">👪 ${T('parents')}</button> ${SR?`<button class="pill" id="mt">🎤 ${micPref?'ON':'OFF'}</button> `:''}${isStandalone()?'':`<button class="pill" id="inst">${T('install')}</button>`}</div>
   <div class="small">${L('Pas de publicité · Ton prénom reste sur cet appareil','No ads · Your name stays on this device')}</div>`);
   bindTiles(tiles.map(t=>()=>show(t.fn)));
   $('#mowl').onclick=chat;
   document.querySelectorAll('[data-l]').forEach(b=>b.onclick=()=>{level=+b.dataset.l;store.set('level',level);home();});
   $('#who').onclick=()=>show(register);
+  $('#par').onclick=()=>show(parentGate);
   const mt=$('#mt');if(mt)mt.onclick=()=>{micPref=!micPref;micDead=false;store.set('mic',micPref?'1':'0');home();};
   const ib=$('#inst');if(ib)ib.onclick=install;
 }
