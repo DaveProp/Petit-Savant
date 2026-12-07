@@ -114,6 +114,7 @@ input{font:inherit;-webkit-user-select:text;user-select:text}
 .bar i{display:block;width:26px;background:#7c4dff;border-radius:8px 8px 0 0}
 .chip{display:inline-block;background:#fff3d6;border-radius:12px;padding:4px 10px;margin:3px 2px;font-weight:700}
 </style>
+<script src="config.js"></script>
 </head>
 <body>
 <div id="app">
@@ -309,7 +310,7 @@ function pickVoice(){
   const want=lang==='fr'?'fr':'en';
   return voices.find(v=>v.lang.replace('_','-').toLowerCase().startsWith(want+'-'+(lang==='fr'?'fr':'us')))||voices.find(v=>v.lang.toLowerCase().startsWith(want));
 }
-function speak(text,onend){
+function speakLocal(text,onend){
   if(!hasSpeech)return;
   speechSynthesis.cancel();
   const tk=++spTok,u=new SpeechSynthesisUtterance(text);
@@ -320,7 +321,7 @@ function speak(text,onend){
   u.onerror=()=>{};
   speechSynthesis.speak(u);
 }
-function stopSpeech(){spTok++;flow++;stopListen();if(hasSpeech)speechSynthesis.cancel();}
+function stopSpeech(){spTok++;flow++;stopListen();stopOnline();if(hasSpeech)speechSynthesis.cancel();}
 const autoSpeak=t=>{if(sound){const f=flow;setTimeout(()=>{if(f===flow)speak(t)},250)}};
 let ac;
 function beep(f){
@@ -426,6 +427,7 @@ function register(){
   if(nm)nm.onclick=()=>{nm.classList.add('on');listen(alts=>{nm.classList.remove('on');if(!alts||!alts.length){say(L('Je n’ai pas entendu. Écris ton prénom.','I did not hear you. Write your name.'));return;}
     const v=alts[0].replace(/^(je m'?appelle|moi c'?est|c'?est|je suis|my name is|i am|i'm|it's)\s+/i,'').trim();
     $('#nm').value=v.charAt(0).toUpperCase()+v.slice(1);say(L(`Tu t’appelles ${v} ? Touche « Je commence ».`,`Your name is ${v}? Tap “Let’s start”.`));});};
+  {const rp=document.createElement('div');rp.className='center';rp.innerHTML=`<button class="pill" id="rpar">👪 ${L('Je suis un parent','I am a parent')}</button>`;$('#main').appendChild(rp);$('#rpar').onclick=()=>show(parentGate);}
   if(kid)say(L(`Tu veux changer de prénom ?`,`Do you want to change your name?`));
 }
 
@@ -836,7 +838,7 @@ const dkey=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+Str
 function readSt(n){let o=null;try{o=JSON.parse(store.get('st:'+n,'null'))}catch(e){}o=o&&typeof o==='object'?o:{};o.items=o.items||{};o.days=o.days||{};o.tot=o.tot||{};o.badges=o.badges||[];o.tales=o.tales||{};o.stk=o.stk||0;return o}
 let ST=null,STk='';
 function st(){if(ST&&STk===kid)return ST;ST=readSt(kid);STk=kid;return ST}
-function saveSt(){if(ST)store.set('st:'+kid,JSON.stringify(ST))}
+function saveSt(){if(ST)store.set('st:'+kid,JSON.stringify(ST));syncSoon()}
 function bump(key,n){
   const s=st();n=n||1;s.tot[key]=(s.tot[key]||0)+n;
   const dk=dkey(new Date());const d=s.days[dk]=s.days[dk]||{};d[key]=(d[key]||0)+n;
@@ -1034,13 +1036,14 @@ function parentGate(){
   };
 }
 function wipeKid(name){
+  remoteDel(name);
   try{Object.keys(localStorage).filter(k=>k==='st:'+name||k==='stars:'+name||k.startsWith('seen:'+name+':')).forEach(k=>localStorage.removeItem(k))}catch(e){}
   const p=getProfiles().filter(x=>x!==name);store.set('profiles',JSON.stringify(p));
   if(name===kid){kid='';store.set('name','');ST=null;stars=0}
 }
 function parentHome(sel){
   const profs=getProfiles();sel=sel||profs[0];
-  if(!sel){screen(T('parents'),`<div class="card">${L('Aucun enfant inscrit pour le moment.','No child registered yet.')}</div>`);return}
+  if(!sel){screen(T('parents'),`<div class="card">${L('Aucun enfant inscrit sur cet appareil.','No child registered on this device.')}</div>${CFG.syncUrl?`<div class="center"><button class="btn" id="prem">📡 ${T('remote')}</button></div>`:''}`);{const pr=$('#prem');if(pr)pr.onclick=()=>show(remoteScreen);}return}
   const s=readSt(sel);const stars0=+store.get('stars:'+sel,0);
   const its=Object.values(s.items);
   const okN=its.filter(e=>e.t!=='letter').reduce((a,e)=>a+e.ok+e.self,0);
@@ -1073,10 +1076,12 @@ function parentHome(sel){
    <div class="small2" style="margin:8px 0 4px">${L('Micro (reconnaissance vocale)','Microphone (voice recognition)')}</div>
    <button class="pill ${micPref?'on':''}" id="pmic">🎤 ${micPref?L('Activé','On'):L('Coupé','Off')}</button>
    <div class="small2">${L('Avec Chrome, le son du micro est envoyé à Google pour être transcrit. Coupez le micro si vous ne le souhaitez pas : l’enfant peut alors lire avec le bouton « J’ai lu ».','With Chrome, microphone audio is sent to Google to be transcribed. Turn the mic off if you prefer: the child can then use the “I read it” button.')}</div>
+   <div class="center"><button class="btn g" id="pshare">💬 ${L('Envoyer le bilan (WhatsApp…)','Send report (WhatsApp…)')}</button>${CFG.syncUrl?`<button class="btn" id="prem">📡 ${T('remote')}</button>`:''}</div>
    <div class="center"><button class="btn" id="pcode">🔑 ${L('Changer le code','Change code')}</button><button class="btn r" id="pwipe">🗑️ ${L('Effacer les données de','Erase data of')} ${esc(sel)}</button></div></div>`);
   document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>show(()=>parentHome(b.dataset.pk),false));
   document.querySelectorAll('[data-lv]').forEach(b=>b.onclick=()=>{level=+b.dataset.lv;store.set('level',level);show(()=>parentHome(sel),false)});
   $('#pmic').onclick=()=>{micPref=!micPref;micDead=false;store.set('mic',micPref?'1':'0');show(()=>parentHome(sel),false)};
+  $('#pshare').onclick=()=>shareBilan(sel);{const pr=$('#prem');if(pr)pr.onclick=()=>show(remoteScreen);}
   $('#pcode').onclick=()=>{store.set('pc','');show(parentGate,false)};
   let arm=false;
   $('#pwipe').onclick=()=>{
@@ -1141,6 +1146,216 @@ TALES.push(
  m:['Quand on partage, il y en a pour tous.','When we share, there is enough for everyone.'],
  q:{q:['Où l’éléphant a-t-il mené Adjoua ?','Where did the elephant lead Adjoua?'],o:[['À une source dans la forêt','To a spring in the forest'],['À la ville','To the city'],['À la plage','To the beach']],a:0}});
 
+/* ============ En ligne : contenu, voix naturelle, synchronisation ============ */
+const CFG=Object.assign({contentUrl:'content.json',voiceUrl:'',syncUrl:''},window.PS_CONFIG||{});
+Object.assign(UI.fr,{remote:'Suivi à distance'});
+Object.assign(UI.en,{remote:'Remote follow-up'});
+
+/* ---------- 1. Nouveau contenu sans mise à jour ---------- */
+const cleanS=s=>String(s).replace(/[<>]/g,'').trim().slice(0,700);
+const isPair=a=>Array.isArray(a)&&a.length===2&&a.every(x=>typeof x==='string'&&x.trim());
+const cleanPair=a=>a.map(cleanS);
+const okQA=x=>!!x&&isPair(x.q)&&Array.isArray(x.o)&&x.o.length>=2&&x.o.length<=4&&x.o.every(isPair)&&Number.isInteger(x.a)&&x.a>=0&&x.a<x.o.length;
+const cleanQA=x=>({lv:[1,2,3].includes(x.lv)?x.lv:1,q:cleanPair(x.q),o:x.o.map(cleanPair),a:x.a});
+function mergeContent(c){
+  let n=0;if(!c||typeof c!=='object'||Array.isArray(c))return 0;
+  const arr=(v,m)=>Array.isArray(v)?v.slice(0,m):[];
+  arr(c.tales,60).forEach(t=>{try{
+    if(!t||!isPair(t.t)||!Array.isArray(t.p)||!t.p.length||t.p.length>30||!t.p.every(isPair)||!okQA(t.q))return;
+    const ti=cleanS(t.t[0]);if(TALES.some(x=>x.t[0]===ti))return;
+    TALES.push({e:cleanS(t.e||'📖').slice(0,12),t:cleanPair(t.t),p:t.p.map(cleanPair),m:isPair(t.m)?cleanPair(t.m):['',''],q:cleanQA(t.q)});n++;
+  }catch(e){}});
+  arr(c.culture,300).forEach(x=>{try{if(!okQA(x))return;const q=cleanQA(x);if(CULTURE.some(y=>y.q[0]===q.q[0]))return;CULTURE.push(q);n++}catch(e){}});
+  arr(c.riddles,300).forEach(x=>{try{
+    if(!x||!isPair(x.a)||!isPair(x.q))return;const q=cleanPair(x.q);if(RIDDLES.some(y=>y.q[0]===q[0]))return;
+    RIDDLES.push({e:cleanS(x.e||'❓').slice(0,12),a:cleanPair(x.a),q});n++;
+  }catch(e){}});
+  arr(c.read,2000).forEach(x=>{try{
+    if(!x||!['fr','en'].includes(x.lang)||!['syl','word','group','sent'].includes(x.type)||![1,2,3].includes(x.lv))return;
+    const pool=RD[x.lang][x.type][x.lv-1];let it;
+    if(x.type==='syl'){if(!Array.isArray(x.x)||x.x.length<2||x.x.length>6||!x.x.every(s=>typeof s==='string'&&s.trim()))return;it=x.x.map(s=>cleanS(s).slice(0,12));
+      if(pool.some(y=>y.join('')===it.join('')))return}
+    else{if(typeof x.x!=='string'||!x.x.trim())return;it=cleanS(x.x).slice(0,x.type==='sent'?160:80);if(pool.includes(it))return}
+    pool.push(it);n++;
+  }catch(e){}});
+  return n;
+}
+function loadContent(){
+  let c=null;try{c=JSON.parse(store.get('content','null'))}catch(e){}
+  if(c)mergeContent(c);
+  if(!CFG.contentUrl||!navigator.onLine)return;
+  const u=CFG.contentUrl+(CFG.contentUrl.indexOf('?')<0?'?':'&')+'t='+Date.now();
+  fetch(u,{cache:'no-store'}).then(r=>r.ok?r.json():null).then(j=>{
+    if(!j||typeof j!=='object'||Array.isArray(j))return;
+    const n=mergeContent(j);
+    const s=JSON.stringify(j);if(s.length<1500000)store.set('content',s);
+    if(n&&typeof toast==='function')toast(L(`✨ ${n} nouveautés ajoutées !`,`✨ ${n} new things added!`));
+  }).catch(()=>{});
+}
+
+/* ---------- 2. Voix plus naturelle (service en ligne, repli sur la voix du téléphone) ---------- */
+let vAudio=null,vObj='';
+const vUrl=t=>CFG.voiceUrl.replace('{lang}',lang==='fr'?'fr':'en').replace('{text}',encodeURIComponent(t));
+function stopOnline(){if(vAudio){vAudio.onended=vAudio.onerror=null;try{vAudio.pause()}catch(e){}}}
+async function vFetch(url){
+  let cache=null;
+  try{cache=await caches.open('ps-voice');const m=await cache.match(url);if(m)return await m.blob()}catch(e){}
+  if(!navigator.onLine)throw new Error('offline');
+  const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),6000);
+  try{
+    const r=await fetch(url,{signal:ctl.signal});
+    if(!r.ok||!/audio/.test(r.headers.get('content-type')||''))throw new Error('bad');
+    const copy=r.clone(),b=await r.blob();
+    if(cache){cache.put(url,copy).then(()=>cache.keys()).then(ks=>{if(ks.length>400)return cache.delete(ks[0])}).catch(()=>{})}
+    return b;
+  }finally{clearTimeout(to)}
+}
+function speak(text,onend){
+  if(!CFG.voiceUrl||!window.caches||typeof Audio==='undefined')return speakLocal(text,onend);
+  stopOnline();if(hasSpeech)speechSynthesis.cancel();
+  const tk=++spTok;
+  vFetch(vUrl(text)).then(b=>{
+    if(tk!==spTok)return;
+    const a=vAudio||(vAudio=new Audio());
+    if(vObj)URL.revokeObjectURL(vObj);
+    vObj=URL.createObjectURL(b);a.src=vObj;
+    a.onended=()=>{if(tk===spTok&&onend)onend()};
+    a.onerror=()=>{if(tk===spTok)speakLocal(text,onend)};
+    const p=a.play();if(p&&p.catch)p.catch(()=>{if(tk===spTok)speakLocal(text,onend)});
+  }).catch(()=>{if(tk===spTok)speakLocal(text,onend)});
+}
+// débloque la lecture audio au premier toucher (iPhone / Chrome)
+if(CFG.voiceUrl&&typeof Audio!=='undefined'){
+  const unlock=()=>{document.removeEventListener('pointerdown',unlock,true);try{vAudio=vAudio||new Audio();vAudio.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';const p=vAudio.play();if(p&&p.catch)p.catch(()=>{})}catch(e){}};
+  document.addEventListener('pointerdown',unlock,true);
+}
+
+/* ---------- 3. Progrès synchronisés (Firebase Realtime Database, via REST) ---------- */
+const slug=n=>Array.from(new TextEncoder().encode(n),b=>b.toString(16).padStart(2,'0')).join('');
+const normCode=s=>String(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+const fmtCode=c=>c.replace(/(.{4})(?=.)/g,'$1-');
+function newCode(){const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';const b=new Uint8Array(12);crypto.getRandomValues(b);return Array.from(b,x=>A[x%A.length]).join('')}
+const syncOn=()=>!!CFG.syncUrl&&!!store.get('fam','');
+function streakOf(s){const d=new Date();let c=0;if(!s.days[dkey(d)])d.setDate(d.getDate()-1);while(s.days[dkey(d)]){c++;d.setDate(d.getDate()-1)}return c}
+function summary(name){
+  const s=readSt(name),its=Object.values(s.items),rd=its.filter(e=>e.t!=='letter');
+  const weak=rd.filter(e=>e.ko-e.ok-e.self>0).sort((a,b)=>(b.ko-b.ok-b.self)-(a.ko-a.ok-a.self));
+  const qo=s.tot.quiz_ok||0,qk=s.tot.quiz_ko||0,days=[];
+  for(let k=6;k>=0;k--){const d=new Date();d.setDate(d.getDate()-k);const v=s.days[dkey(d)]||{};days.push({k:dkey(d),n:Object.values(v).reduce((a,b)=>a+b,0)})}
+  return {name,stars:+store.get('stars:'+name,0)||0,ok:rd.reduce((a,e)=>a+e.ok+e.self,0),self:rd.reduce((a,e)=>a+e.self,0),
+    weakN:weak.length,weak:weak.slice(0,8).map(e=>({x:e.x,t:e.t})),weakL:its.filter(e=>e.t==='letter'&&e.ko-e.ok>0).map(e=>e.x).slice(0,10),
+    trace:s.tot.trace_ok||0,qp:qo+qk?Math.round(100*qo/(qo+qk)):-1,color:s.tot.color||0,tales:Object.keys(s.tales).length,
+    badges:s.badges.length,nb:BADGES.length,sk:streakOf(s),days,upd:Date.now()};
+}
+let pushT=null;
+function syncSoon(){if(!syncOn())return;clearTimeout(pushT);pushT=setTimeout(syncNow,4000)}
+async function syncNow(){
+  if(!syncOn()||!navigator.onLine)return false;
+  const fam=store.get('fam','');
+  try{
+    for(const n of getProfiles()){
+      const r=await fetch(`${CFG.syncUrl}/f/${fam}/${slug(n)}.json`,{method:'PUT',body:JSON.stringify(summary(n))});
+      if(!r.ok)throw new Error('http');
+    }
+    store.set('famLast',String(Date.now()));return true;
+  }catch(e){return false}
+}
+function remoteDel(name){
+  if(!syncOn()||!navigator.onLine)return;
+  fetch(`${CFG.syncUrl}/f/${store.get('fam','')}/${slug(name)}.json`,{method:'DELETE'}).catch(()=>{});
+}
+async function famDelete(){
+  const fam=store.get('fam','');
+  try{const r=await fetch(`${CFG.syncUrl}/f/${fam}.json`,{method:'DELETE'});return r.ok}catch(e){return false}
+}
+window.addEventListener('online',()=>{syncNow()});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')syncNow()});
+
+function sumView(s){
+  const wd=L(['D','L','M','M','J','V','S'],['S','M','T','W','T','F','S']);
+  const tn={syl:L('syllabes','syllables'),word:L('mot','word'),group:L('groupe','group'),sent:L('phrase','sentence')};
+  const mx=Math.max(1,...s.days.map(d=>d.n));
+  const age=s.upd?new Date(s.upd).toLocaleString(lang==='fr'?'fr-FR':'en-GB'):'';
+  return `<div class="card" style="margin:10px 14px 0"><div class="qtext" style="margin-top:0">👤 ${esc(s.name)} ${s.sk>=2?`· 🔥 ${s.sk} ${L('jours','days')}`:''}</div><small>${L('Mis à jour','Updated')} : ${esc(age)}</small></div>
+  <div class="pgrid">
+   <div class="pc"><b>⭐ ${s.stars}</b>${L('étoiles','stars')}</div>
+   <div class="pc"><b>✅ ${s.ok}</b>${L('lectures réussies','readings done')}${s.self?`<br><small>(${s.self} ${L('sans micro','without mic')})</small>`:''}</div>
+   <div class="pc"><b>🔁 ${s.weakN}</b>${L('à revoir','to review')}</div>
+   <div class="pc"><b>✍️ ${s.trace}</b>${L('lettres tracées','letters traced')}</div>
+   <div class="pc"><b>🧠 ${s.qp>=0?s.qp+'%':'–'}</b>${L('réussite aux quiz','quiz success')}</div>
+   <div class="pc"><b>🎨 ${s.color}</b>${L('coloriages finis','colorings done')}</div>
+   <div class="pc"><b>📜 ${s.tales}</b>${L('contes écoutés','stories heard')}</div>
+   <div class="pc"><b>🏅 ${s.badges}/${s.nb}</b>badges</div>
+  </div>
+  <div class="card" style="margin:10px 14px"><div class="bars">${s.days.map(d=>`<div class="bar"><i style="height:${d.n?8+Math.round(52*d.n/mx):3}px"></i><span>${wd[new Date(d.k+'T12:00:00').getDay()]}</span></div>`).join('')}</div></div>
+  <div class="card" style="margin:10px 14px;text-align:left"><div class="qtext" style="margin-top:0">${L('À revoir','To review')}</div>
+   ${s.weak.length?s.weak.map(e=>`<span class="chip">${esc(e.x)} <small>(${tn[e.t]||esc(e.t)})</small></span>`).join(' '):`<small>${L('Rien à revoir 🎉','Nothing to review 🎉')}</small>`}
+   ${s.weakL&&s.weakL.length?`<div style="margin-top:8px"><small>${L('Lettres à retravailler :','Letters to practice:')}</small> ${s.weakL.map(l=>`<span class="chip">${esc(l)}</span>`).join(' ')}</div>`:''}</div>`;
+}
+function validSum(s){return s&&typeof s==='object'&&typeof s.name==='string'&&Array.isArray(s.days)&&Array.isArray(s.weak)&&typeof s.stars==='number'}
+
+function remoteScreen(){
+  const fam=store.get('fam',''),fol=store.get('follow','');
+  const last=+store.get('famLast',0);
+  const A=!CFG.syncUrl
+   ?`<div class="small2">${L('La synchronisation n’est pas encore configurée dans cette application (voir le fichier LISEZ-MOI, étape « Suivi à distance »).','Sync is not configured yet in this app (see the README, “Remote follow-up” step).')}</div>`
+   :fam
+   ?`<div class="small2">${L('Code famille de cet appareil :','This device’s family code:')}</div><div class="qtext" style="letter-spacing:2px">${fmtCode(fam)}</div>
+     <div class="small2">${L('Dernière synchronisation :','Last sync:')} ${last?esc(new Date(last).toLocaleString(lang==='fr'?'fr-FR':'en-GB')):'–'}</div>
+     <div class="center"><button class="btn g" id="rsync">🔄 ${L('Synchroniser','Sync now')}</button><button class="btn r" id="roff">🗑️ ${L('Désactiver et effacer en ligne','Turn off and erase online')}</button></div>
+     <div class="small2">${L('Sur le téléphone du parent, ouvrez l’application → Parents → Suivi à distance, puis saisissez ce code.','On the parent’s phone, open the app → Parents → Remote follow-up, then enter this code.')}</div>`
+   :`<div class="small2">${L('Si vous activez, ces informations seront envoyées sur Internet (Firebase/Google) pour que vous les voyiez sur votre téléphone : le prénom de l’enfant, ses étoiles, ses badges et ses résultats d’apprentissage. Jamais de voix, ni de photo. Le code famille est le seul secret : ne le partagez qu’avec les parents. Vous pouvez tout effacer à tout moment.','If you turn this on, the child’s first name, stars, badges and learning results are sent over the Internet (Firebase/Google) so you can see them on your phone. Never voice or photos. The family code is the only secret: share it only with parents. You can erase everything at any time.')}</div>
+     <div class="center"><button class="btn g" id="ron">✅ ${L('J’accepte, activer la synchronisation','I agree, turn on sync')}</button></div>`;
+  const B=CFG.syncUrl
+   ?`<input class="inp" id="rcode" type="text" maxlength="20" autocomplete="off" autocapitalize="characters" placeholder="XXXX-XXXX-XXXX" value="${esc(fol?fmtCode(fol):'')}">
+     <div class="err" id="rerr"></div><div class="center"><button class="btn" id="rview">👀 ${L('Voir les progrès','See progress')}</button></div><div id="rres"></div>`
+   :`<div class="small2">–</div>`;
+  screen(T('remote'),`<div class="card" style="margin:10px 14px"><div class="qtext" style="margin-top:0">📱 ${L('Cet appareil est celui de l’enfant','This is the child’s device')}</div>${A}</div>
+  <div class="card" style="margin:10px 14px"><div class="qtext" style="margin-top:0">👪 ${L('Suivre un enfant depuis ce téléphone','Follow a child from this phone')}</div>${B}</div>`);
+  const on=$('#ron');if(on)on.onclick=async()=>{on.disabled=true;store.set('fam',newCode());await syncNow();show(remoteScreen,false)};
+  const sy=$('#rsync');if(sy)sy.onclick=async()=>{sy.textContent='…';const ok=await syncNow();show(remoteScreen,false);if(!ok)toast&&toast(L('Pas de connexion, réessayez.','No connection, try again.'))};
+  const off=$('#roff');let arm=false;
+  if(off)off.onclick=async()=>{
+    if(!arm){arm=true;off.textContent='⚠️ '+L('Touche encore pour confirmer','Tap again to confirm');return}
+    const ok=await famDelete();
+    if(ok){store.set('fam','');store.set('famLast','');show(remoteScreen,false)}else{$('#roff').textContent=L('Échec (connexion ?)','Failed (connection?)');arm=false}
+  };
+  const view=async()=>{
+    const code=normCode($('#rcode').value),err=$('#rerr'),res=$('#rres');err.textContent='';res.innerHTML='';
+    if(!/^[A-Z2-9]{12}$/.test(code)){err.textContent=L('Code incorrect (12 caractères).','Wrong code (12 characters).');return}
+    if(!navigator.onLine){err.textContent=L('Pas de connexion Internet.','No Internet connection.');return}
+    res.innerHTML='<div class="center">…</div>';
+    try{
+      const r=await fetch(`${CFG.syncUrl}/f/${code}.json`,{cache:'no-store'});if(!r.ok)throw new Error('http');
+      const d=await r.json();
+      const list=d&&typeof d==='object'?Object.values(d).filter(validSum):[];
+      if(!list.length){res.innerHTML='';err.textContent=L('Aucune donnée pour ce code. Vérifiez le code et que l’appareil de l’enfant a synchronisé.','No data for this code. Check the code and that the child’s device has synced.');return}
+      store.set('follow',code);res.innerHTML=list.map(sumView).join('');
+    }catch(e){res.innerHTML='';err.textContent=L('Impossible de joindre le serveur.','Cannot reach the server.')}
+  };
+  const rv=$('#rview');if(rv){rv.onclick=view;if(fol&&navigator.onLine)view()}
+}
+
+loadContent();
+if(syncOn())setTimeout(syncNow,3000);
+
+/* ---------- Bilan à envoyer (WhatsApp, SMS…) : aucun serveur nécessaire ---------- */
+function bilanText(name){
+  const s=summary(name);
+  const l=[L(`📚 Bilan de ${s.name} – Petit Savant`,`📚 ${s.name}'s report – Petit Savant`),
+   `⭐ ${s.stars} ${L('étoiles','stars')}`+(s.sk>=2?` · 🔥 ${s.sk} ${L('jours de suite','days in a row')}`:''),
+   `✅ ${s.ok} ${L('lectures réussies','readings done')} · ✍️ ${s.trace} ${L('lettres tracées','letters traced')} · 🎨 ${s.color} ${L('coloriages','colorings')}`,
+   `🧠 ${L('Quiz','Quiz')} : ${s.qp>=0?s.qp+'%':'–'} · 📜 ${s.tales} ${L('contes','stories')} · 🏅 ${s.badges}/${s.nb}`];
+  if(s.weak.length)l.push(`🔁 ${L('À revoir','To review')} : `+s.weak.map(e=>e.x).join(', '));
+  if(s.weakL.length)l.push(`✍️ ${L('Lettres à retravailler','Letters to practice')} : `+s.weakL.join(' '));
+  return l.join('\n');
+}
+function shareBilan(name){
+  const t=bilanText(name);
+  if(navigator.share){navigator.share({text:t}).catch(()=>{});return}
+  window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');
+}
+
 /* ============ Navigation ============ */
 let stack=[],current=null;
 function show(fn,push=true){stopSpeech();if(push&&current&&current!==fn)stack.push(current);current=fn;fn();}
@@ -1156,7 +1371,7 @@ function updateHeader(){
   $('#lang').textContent=lang==='fr'?'EN':'FR';
   $('#snd').textContent=sound?'🔊':'🔇';
 }
-function addStar(){stars++;store.set('stars:'+kid,stars);updateHeader();checkStickers();}
+function addStar(){stars++;store.set('stars:'+kid,stars);updateHeader();checkStickers();syncSoon();}
 function bindTiles(fns){document.querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>fns[+b.dataset.i]());}
 function menu(titleKey,items){
   screen(T(titleKey),`<div class="grid">${items.map((it,i)=>`<button class="tile" data-i="${i}" style="background:${col(i)}"><span class="em">${it.e}</span>${T(it.k)}</button>`).join('')}</div>`);

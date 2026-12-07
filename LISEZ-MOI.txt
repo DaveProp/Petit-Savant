@@ -1,0 +1,34 @@
+PETIT SAVANT v5 — GUIDE RAPIDE
+================================
+Tout fonctionne déjà SANS rien configurer (comme la v4). Les 3 options ci-dessous sont facultatives.
+Mettez TOUS les fichiers de ce dossier sur votre site (ex. GitHub Pages), au même endroit.
+
+1) NOUVEAU CONTENU SANS MISE À JOUR  (gratuit, rien à créer)
+   - Modifiez le fichier content.json (un exemple est fourni : conte, mots, syllabes, phrase, devinette, question).
+   - Envoyez-le sur votre site : les téléphones le récupèrent au prochain lancement avec Internet,
+     puis le gardent pour le hors-ligne. Les doublons sont ignorés.
+   - Chaque conte doit avoir une question ("q"). Les dessins à colorier ne se changent pas par ce fichier.
+
+2) VOIX PLUS NATURELLE  (facultatif ; service payant ou palier gratuit)
+   - Il faut un petit serveur qui garde votre clé secrète : extras/serveur-voix-cloudflare.js (exemple Azure Speech,
+     non testé ici — vérifiez région/voix dans votre compte). Créez un Worker Cloudflare, collez le fichier,
+     ajoutez les variables AZURE_KEY, AZURE_REGION, ALLOWED_ORIGIN.
+   - Puis dans config.js : voiceUrl: 'https://VOTRE-WORKER.workers.dev/?lang={lang}&text={text}'
+   - Chaque phrase est mémorisée sur le téléphone : réécoutée sans Internet et sans nouveau coût.
+   - Sans Internet ou en cas d'erreur : l'application reprend automatiquement la voix du téléphone.
+   - Ne mettez JAMAIS la clé directement dans config.js.
+
+3) PROGRÈS SUR LE TÉLÉPHONE DU PARENT
+   Option A (sans aucun compte, recommandée pour commencer) : Parents > « Envoyer le bilan (WhatsApp…) ».
+      Le bilan s'envoie en texte, quand vous voulez. Rien n'est stocké en ligne.
+   Option B (automatique, avec Firebase — facultatif) :
+      1. console.firebase.google.com > créer/choisir un projet > Realtime Database > Créer.
+      2. Onglet Règles : collez extras/firebase-regles.json > Publier.
+      3. Copiez l'adresse de la base dans config.js : syncUrl: 'https://....firebasedatabase.app' (sans « / » final).
+      4. Sur le téléphone de l'enfant : Parents > Suivi à distance > accepter. Un code famille s'affiche.
+      5. Sur le téléphone du parent : ouvrir l'app > « Je suis un parent » > créer un code > Suivi à distance > saisir le code.
+   Confidentialité : sont envoyés le prénom, les étoiles, badges et résultats. Jamais de voix ni de photo.
+   Le code famille (12 caractères) est le seul verrou : ne le partagez qu'aux parents. « Désactiver et effacer » supprime tout.
+   Avec des enfants, informez les parents/tuteurs et gardez cette option désactivée sauf accord.
+
+Mise à jour : la v5 charge d'abord la version en ligne (puis le cache hors connexion).

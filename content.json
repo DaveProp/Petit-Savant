@@ -1,0 +1,26 @@
+{
+  "tales": [
+    {
+      "e": "🥭",
+      "t": ["Le manguier de grand-mère", "Grandmother's Mango Tree"],
+      "p": [
+        ["Dans la cour de grand-mère, il y avait un grand manguier. Chaque saison, il donnait des mangues sucrées.", "In grandmother's yard stood a big mango tree. Every season it gave sweet mangoes."],
+        ["Un jour, les enfants du quartier vinrent demander une mangue. Grand-mère sourit et en offrit à tout le monde.", "One day, the neighborhood children came to ask for a mango. Grandmother smiled and gave some to everyone."]
+      ],
+      "m": ["Partager rend tout le monde heureux.", "Sharing makes everyone happy."],
+      "q": { "q": ["Que fit grand-mère des mangues ?", "What did grandmother do with the mangoes?"], "o": [["Elle les partagea", "She shared them"], ["Elle les vendit", "She sold them"], ["Elle les cacha", "She hid them"]], "a": 0 }
+    }
+  ],
+  "read": [
+    { "lang": "fr", "type": "word", "lv": 1, "x": "foyer" },
+    { "lang": "fr", "type": "syl", "lv": 2, "x": ["man", "gue", "ra", "ie"] },
+    { "lang": "fr", "type": "sent", "lv": 1, "x": "Le manguier donne des fruits." },
+    { "lang": "en", "type": "word", "lv": 1, "x": "mango" }
+  ],
+  "culture": [
+    { "lv": 1, "q": ["Quelle est la capitale économique de la Côte d'Ivoire ?", "What is the economic capital of Côte d'Ivoire?"], "o": [["Abidjan", "Abidjan"], ["Paris", "Paris"], ["Dakar", "Dakar"]], "a": 0 }
+  ],
+  "riddles": [
+    { "e": "🥭", "a": ["la mangue", "the mango"], "q": ["Je suis un fruit jaune et sucré qui pousse sur un grand arbre. Qui suis-je ?", "I am a sweet yellow fruit that grows on a big tree. What am I?"] }
+  ]
+}

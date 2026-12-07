@@ -1,0 +1,13 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "f": {
+      "$fam": {
+        ".read": "$fam.matches(/^[A-Z2-9]{12}$/)",
+        ".write": "$fam.matches(/^[A-Z2-9]{12}$/)",
+        "$kid": { ".validate": "newData.hasChildren(['name','upd'])" }
+      }
+    }
+  }
+}
