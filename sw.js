@@ -1,4 +1,4 @@
-const CACHE = 'petit-savant-v5';
+const CACHE = 'petit-savant-v6';
 const FILES = ['./', './index.html', './config.js', './manifest.json', './icon-192.png', './icon-512.png', './icon-maskable-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
