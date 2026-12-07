@@ -1669,11 +1669,6 @@ function home(){
     const ag=document.getElementById('again');
     if(ag&&!seen.has(ag)){seen.add(ag);setTimeout(()=>burst(innerWidth/2,innerHeight*.35,40,true),150);setTimeout(()=>burst(innerWidth*.25,innerHeight*.45,20,true),450);setTimeout(()=>burst(innerWidth*.75,innerHeight*.45,20,true),700)}
   }).observe(main,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
-  // la chouette réagit au toucher
-  document.addEventListener('pointerdown',e=>{
-    const o=e.target.closest&&e.target.closest('#mowl');if(o&&o.animate)o.animate([{transform:'scale(1)'},{transform:'scale(1.3) rotate(-10deg)'},{transform:'scale(.92) rotate(6deg)'},{transform:'scale(1)'}],{duration:500,easing:'ease-out'});
-    const t=e.target.closest&&e.target.closest('.tile,.btn,.pill,.opt');if(t)burst(e.clientX,e.clientY,3,false);
-  },true);
   // badge / autocollant
   const ot=window.toast;
   if(ot)window.toast=function(m){const r=ot.apply(this,arguments);if(/🏅|⭐|✨|🎉|nouveau|new/i.test(String(m)))setTimeout(()=>burst(innerWidth/2,90,16,true),100);return r};
